@@ -20,6 +20,7 @@ import asyncio
 import json
 import os
 import sys
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import aiohttp
@@ -30,6 +31,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from custom_components.ws_core import coordinator as coord_mod
 from custom_components.ws_core.const import (
     KEY_DEW_POINT_C,
+    KEY_LUX,
     KEY_NORM_HUMIDITY,
     KEY_NORM_PRESSURE_HPA,
     KEY_NORM_TEMP_C,
@@ -41,6 +43,7 @@ from custom_components.ws_core.const import (
     KEY_RAIN_TODAY_MM,
     KEY_SEA_LEVEL_PRESSURE_HPA,
     KEY_UV,
+    SRC_SOLAR_RADIATION,
 )
 
 pytestmark = pytest.mark.asyncio
@@ -123,6 +126,8 @@ def _coord(session: _FakeSession | None = None) -> "coord_mod.WSStationCoordinat
     coord.entry_data = {}
     coord.entry_options = {}
     coord.data = _data()
+    coord.sources = {}
+    coord.et0_illuminance_fallback = False
     coord.forecast_lat = 37.9
     coord.forecast_lon = 23.7
 
@@ -205,6 +210,46 @@ class TestWUnderground:
         # dailyrainin is rain since local midnight, not the rolling 24h total
         assert p["dailyrainin"] == pytest.approx(0.5, abs=0.001)  # 12.7 mm
         assert p["baromin"] == pytest.approx(29.92, abs=0.02)  # 1013 hPa
+        assert p["UV"] == 4.0
+        assert "solarradiation" not in p
+
+    @pytest.mark.parametrize(
+        ("measured", "lux", "fallback", "uv", "expected_radiation"),
+        [
+            pytest.param("412.346", 20_000.0, False, 2.75, 412.35, id="measured-with-fallback-disabled"),
+            pytest.param("0", 20_000.0, True, 0.0, 0.0, id="measured-zero-takes-precedence"),
+            pytest.param("unavailable", 20_000.0, True, None, 158.0, id="unavailable-measurement-uses-lux"),
+            pytest.param(None, 0.0, True, None, 0.0, id="unmapped-measurement-uses-zero-lux"),
+            pytest.param(None, 20_000.0, False, None, None, id="fallback-disabled"),
+            pytest.param("unavailable", None, True, 2.75, None, id="no-radiation-input"),
+        ],
+    )
+    async def test_optional_uv_and_solar_radiation(self, measured, lux, fallback, uv, expected_radiation):
+        sess = _FakeSession()
+        coord = _coord()
+        coord.et0_illuminance_fallback = fallback
+        coord.data.pop(KEY_UV)
+        if uv is not None:
+            coord.data[KEY_UV] = uv
+        if lux is not None:
+            coord.data[KEY_LUX] = lux
+        if measured is not None:
+            coord.sources[SRC_SOLAR_RADIATION] = "sensor.solar_radiation"
+            coord.hass.states.get.return_value = SimpleNamespace(state=measured)
+
+        with _patch_session(sess):
+            await coord._async_upload_wunderground()
+
+        assert coord._wu_status == "ok"
+        params = sess.last["params"]
+        if uv is None:
+            assert "UV" not in params
+        else:
+            assert params["UV"] == uv
+        if expected_radiation is None:
+            assert "solarradiation" not in params
+        else:
+            assert params["solarradiation"] == expected_radiation
 
     async def test_http_500_is_error_http(self):
         sess = _FakeSession(status=500, body="boom")
