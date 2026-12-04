@@ -2,6 +2,12 @@
 
 All notable changes to Weather Station Core are documented here.
 
+## [3.0.2] - 2026-12-04
+
+### Fixed
+
+- **Weather Underground uploads ([#224](https://github.com/kmich/ha_ws_core/issues/224)).** Uploads include the UV index and measured solar radiation in W/m² when available. If the measured reading is unavailable, stations with the existing illuminance fallback enabled can upload an estimate from their mapped lux sensor. Zero readings are sent and missing readings are omitted.
+
 ## [3.0.1] - 2026-11-23
 
 ### Fixed
