@@ -1,4 +1,12 @@
-# Upgrading to 3.0
+# Upgrading Weather Station Core
+
+## From 3.0.x to 3.1
+
+The raw pressure-trend sensor and its MQTT topic now report the hourly slope in hPa/h. Older readings in Recorder used the three-hour change under the same unit label. Divide thresholds tuned to those readings by three to keep their previous sensitivity. The station summary and Pattern Forecast continue to use a three-hour tendency.
+
+Re-import Irrigation Rain Skip to pick up the missing-input check and inch conversion. Re-import the frost and freeze alert blueprints if your temperature entity reports Fahrenheit or kelvin. The configured alert threshold is in Celsius. Re-import Heat Stress, Storm Alert, Storm Warning (High Wind), and Lightning Safety for their corrected thresholds and notification wording.
+
+## From 2.x to 3.0
 
 3.0.0 is a major release. Most installs update without doing anything, but read this page
 first if you use automations on the sensors below, call ws_core actions from scripts, or

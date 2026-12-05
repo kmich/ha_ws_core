@@ -956,6 +956,19 @@ class TestMQTTPublish:
             assert coord._mqtt_discovery_published is False
 
             fake_mqtt.is_connected.return_value = True
+            attempts = 0
+
+            def fail_one_topic(*args, **kwargs):
+                nonlocal attempts
+                attempts += 1
+                if attempts == 2:
+                    raise RuntimeError("interrupted publish")
+
+            publish.side_effect = fail_one_topic
+            await coord._async_mqtt_discovery()
+            assert coord._mqtt_discovery_published is False
+
+            publish.side_effect = None
             await coord._async_mqtt_discovery()
             assert coord._mqtt_discovery_published is True
         publish.assert_awaited()

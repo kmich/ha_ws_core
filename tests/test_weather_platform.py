@@ -48,8 +48,11 @@ def test_weathercode_to_condition():
     assert _weathercode_to_condition(45) == "fog"
     assert _weathercode_to_condition(61) == "rainy"
     assert _weathercode_to_condition(71) == "snowy"
-    assert _weathercode_to_condition(80) == "pouring"
-    assert _weathercode_to_condition(85) == "snowy-rainy"
+    assert _weathercode_to_condition(80) == "rainy"
+    assert _weathercode_to_condition(82) == "pouring"
+    assert _weathercode_to_condition(85) == "snowy"
+    assert _weathercode_to_condition(68) == "snowy-rainy"
+    assert _weathercode_to_condition(89) == "hail"
     assert _weathercode_to_condition(95) == "lightning-rainy"
     assert _weathercode_to_condition(999) is None
 

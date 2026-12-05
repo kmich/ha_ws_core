@@ -186,7 +186,9 @@ class TestDegreeDaySeasons:
 def test_restore_keeps_configured_pressure_window():
     coord = _make_coordinator()
     coord._pressure_history_samples = 24  # 6h window at 15-min sampling
-    coord._restore_history_state({"pressure_history": [1000.0] * 30})
+    coord._restore_history_state(
+        {"pressure_history": [1000.0] * 30, "pressure_history_ts": datetime.now(UTC).isoformat()}
+    )
     assert coord.runtime.pressure_history.maxlen == 24
     assert len(coord.runtime.pressure_history) == 24
 
@@ -247,7 +249,7 @@ class TestFireWeather:
 
     @staticmethod
     def _run(coord, when: datetime) -> dict:
-        data = {KEY_RAIN_ACCUM_24H: 0.0}
+        data = {KEY_RAIN_ACCUM_24H: 0.0, KEY_NORM_RAIN_TOTAL_MM: 0.0}
         with _at(when):
             coord._compute_fire_weather(data, 30.0, 20.0, 5.0)
         return data
@@ -271,6 +273,15 @@ class TestFireWeather:
             assert data[KEY_FWI_DMC] == pytest.approx(dmc)
             assert data[KEY_FWI_DC] == pytest.approx(dc)
         assert ls.fwi_dmc == pytest.approx(dmc)
+
+    @pytest.mark.parametrize("rain, wind", [(None, 5.0), (0.0, None)])
+    def test_missing_input_preserves_moisture_codes(self, rain, wind):
+        coord = self._coord()
+        data = {KEY_RAIN_ACCUM_24H: 0.0, KEY_NORM_RAIN_TOTAL_MM: rain}
+        with _at(datetime(2026, 7, 1, 13, tzinfo=UTC)):
+            coord._compute_fire_weather(data, 30.0, 20.0, wind)
+        assert coord._learning_state.fwi_last_date == ""
+        assert KEY_FWI_DC not in data
 
     def test_fwi_indices_match_full_computation(self):
         full = compute_fwi(85.0, 6.0, 15.0, 25.0, 40.0, 20.0, 0.0, 7)
@@ -465,6 +476,8 @@ def test_diagnostics_redacts_station_ids_and_callsigns():
         "cwop_callsign": "CW1234",
         "wu_station_id": "KCAFOO999",
         "wc_station_id": "WC_ABC",
+        "windy_station_id": "W-STATION",
+        "owm_stations_station_id": "OWM-STATION",
         "wow_site_id": "WOW_123",
         "pws_station_id": "PWS_FOO",
         "awekas_username": "awekas_user",
@@ -475,6 +488,8 @@ def test_diagnostics_redacts_station_ids_and_callsigns():
         "cwop_callsign",
         "wu_station_id",
         "wc_station_id",
+        "windy_station_id",
+        "owm_stations_station_id",
         "wow_site_id",
         "pws_station_id",
         "awekas_username",
@@ -536,3 +551,12 @@ async def test_async_unload_entry_removes_services():
     assert SERVICE_RESET_LEARNING in removed
     assert SERVICE_EXPORT_LEARNING in removed
     assert SERVICE_APPLY_CALIBRATION in removed
+
+
+@pytest.mark.parametrize(("value", "category"), [(0, "slight_cold_stress"), (-41, "extreme_cold_stress"), (None, None)])
+def test_utci_category_at_zero_and_when_missing(value, category):
+    from custom_components.ws_core.const import KEY_UTCI
+    from custom_components.ws_core.entity_descriptions import SENSORS
+
+    descriptor = next(desc for desc in SENSORS if desc.key == KEY_UTCI)
+    assert descriptor.attrs_fn({KEY_UTCI: value})["stress_category"] == category

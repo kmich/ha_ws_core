@@ -1,8 +1,8 @@
 blueprint:
   name: "WS Core: Irrigation Rain Skip"
   description: >
-    Skips or cancels an irrigation schedule when today's rain or the irrigation
-    deficit is below a threshold. Uses ws_core rain_today and irrigation_deficit sensors.
+    Starts scheduled irrigation only when observed rainfall and forecast rain probability
+    are both available and below their configured thresholds.
     Compatible with any switch-controlled irrigation zone.
   domain: automation
   source_url: https://github.com/kmich/ha_ws_core/blob/main/blueprints/automation/ws_core/irrigation_rain_skip.yaml
@@ -79,10 +79,14 @@ trigger:
 condition:
   - condition: template
     value_template: >
-      {{ states(rain_today_sensor) | float(0) < (rain_skip_threshold_mm | float) }}
+      {% set rain = states(rain_today_sensor) %}
+      {% set unit = state_attr(rain_today_sensor, 'unit_of_measurement') %}
+      {{ is_number(rain) and unit in ['mm', 'in']
+         and 0 <= rain | float * (25.4 if unit == 'in' else 1) < rain_skip_threshold_mm | float }}
   - condition: template
     value_template: >
-      {{ states(rain_probability_sensor) | float(0) < (rain_prob_threshold | float) }}
+      {% set probability = states(rain_probability_sensor) %}
+      {{ is_number(probability) and 0 <= probability | float < rain_prob_threshold | float }}
 
 action:
   - action: switch.turn_on
@@ -97,12 +101,12 @@ action:
       - condition: template
         value_template: "{{ (notify_target | trim) != '' }}"
     then:
-      - action: !input notify_target
+      - action: "{{ notify_target }}"
         data:
           title: "Irrigation Complete"
           message: >
             Ran for {{ duration_minutes }} min.
-            Rain today: {{ states(rain_today_sensor) | round(1) }}mm.
+            Rain today: {{ states(rain_today_sensor) }} {{ state_attr(rain_today_sensor, 'unit_of_measurement') }}.
 
 mode: single
 max_exceeded: silent

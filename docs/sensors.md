@@ -39,7 +39,7 @@ Created for every installation, regardless of optional features.
 | Entity ID | Unit | Description |
 |---|---|---|
 | `sensor.ws_feels_like` | °C | Apparent temperature (BOM/Steadman 1994) |
-| `sensor.ws_wet_bulb` | °C | Wet-bulb temperature (Stull 2011, ±0.3 °C) |
+| `sensor.ws_wet_bulb` | °C | Wet-bulb temperature (Stull 2011 approximation) |
 | `sensor.ws_frost_point` | °C | Frost point with Buck (1981) ice constants below 0 °C; equals the dew point above 0 °C |
 | `sensor.ws_frost_risk` | — | Frost risk category (enum): `high` / `probable` / `unlikely` / `no_risk` (state is localized). Compares the lower of the current air temperature and the forecast low for the next 12 h against `thresh_freeze_c` +0 / +2 / +4 °C, with a `+0.5 °C` hysteresis and 2-tick on / 3-tick off debounce. Attributes: `min_temp_c`, `forecast_min_c`, `threshold_c`, `frost_point_c`. See [Frost risk](science.md#frost-risk) |
 | `sensor.ws_zambretti_forecast` | — | Zambretti text forecast (26 phrases) |

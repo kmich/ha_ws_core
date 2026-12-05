@@ -45,8 +45,7 @@ T_w = T · atan(0.151977 · (RH + 8.313659)^0.5)
     − 4.686035
 ```
 
-**Valid range:** T −20 to +50 °C, RH 5-99%. **Max error:** ±0.3 °C.
-**Reference:** Stull, R. (2011). *J. Appl. Meteor. Climatol.*, 50, 2267-2269.
+At standard sea-level pressure, Stull reports a mean absolute error below 0.3 °C and errors from −1 to +0.65 °C over the fitted range (−20 to +50 °C and 5–99% RH, excluding cold, dry combinations). At saturation the integration returns the air temperature. [Stull (2011)](https://doi.org/10.1175/JAMC-D-11-0143.1)
 
 ---
 
@@ -185,13 +184,13 @@ synoptic outlook.
 
 ---
 
-### Pressure Trend — Least-Squares Regression (WMO No. 306)
+### Pressure trend
 
-OLS regression fitted to the pressure history buffer (configurable window, default 3h),
-slope extrapolated to a standardised 3-hour equivalent rate. Classification follows
-WMO synoptic code Table 4680.
-
-**Reference:** WMO No. 306 — Manual on Codes, Vol. I.1, Table 4680.
+The integration fits a straight line to pressure versus elapsed time over the configured
+history window (three hours by default). The raw sensor reports the slope in hPa/h.
+Multiplying the fitted slope by three gives the estimated change over three hours used
+by the station summary and Zambretti. The display uses local thresholds at ±0.8 and
+±1.6 hPa per three hours.
 
 ---
 
@@ -429,12 +428,13 @@ and learns how much to trust each from how they have scored at your station.
 
 - **Windows.** Every 6 hours a window opens and records both probabilities. The
   provider side is the highest hourly precipitation probability over the same 6 hours.
-  Consecutive hours are strongly correlated, so treating them as independent events
-  (`1 - prod(1 - p_h)`) would overstate the chance; providers build their daily
-  probability the same way. If fewer than half the hours have a probability (Met.no,
-  for example, gives none), today's daily probability is used instead.
+  The maximum is a proxy for the chance of any rain in that window. Hourly marginal
+  probabilities alone cannot determine that chance because the hours are correlated.
+  When fewer than half the distinct hours have a probability, the integration uses the
+  provider's probability for the current local date, if available.
 - **Outcome.** The window counts as wet if the filtered rain rate goes above 0.1 mm/h at
-  any point in it.
+  any point in it. A dry outcome requires numeric observations throughout, with gaps of
+  at most two minutes.
 - **Score.** Each source gets a Brier score, `mean((p - y)^2)`, over the last 90 days,
   once at least 10 windows have closed.
 - **Weight.** Each source's weight is its share of `1 - B`:

@@ -28,6 +28,12 @@ blueprint:
 trigger:
   - platform: numeric_state
     entity_id: !input utci_entity
+    value_template: >-
+      {% set unit = state.attributes.get('unit_of_measurement') %}
+      {% set value = state.state | float(none) %}
+      {{ none if value is none else
+         (value - 32) * 5 / 9 if unit == '°F' else
+         value - 273.15 if unit == 'K' else value if unit == '°C' else none }}
     above: !input utci_threshold
 action:
   - choose: []

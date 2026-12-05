@@ -77,6 +77,12 @@ trigger_variables:
 trigger:
   - platform: numeric_state
     entity_id: !input temperature_entity
+    value_template: >-
+      {% set unit = state.attributes.get('unit_of_measurement') %}
+      {% set value = state.state | float(none) %}
+      {{ none if value is none else
+         (value - 32) * 5 / 9 if unit == '°F' else
+         value - 273.15 if unit == 'K' else value if unit == '°C' else none }}
     below: !input threshold
     for:
       minutes: 5
@@ -105,5 +111,5 @@ action:
     data:
       title: "Freeze / Frost Warning"
       message: >-
-        {% if trigger.platform == 'template' %}Early warning: Pattern Forecast gives a {{ states(pattern_sensor) | round(0) }}% chance of frost within the next 12 hours.{% else %}Temperature has dropped to {{ states(trigger.entity_id) }}°C.{% endif %}
+        {% if trigger.platform == 'template' %}Early warning: Pattern Forecast gives a {{ states(pattern_sensor) | round(0) }}% chance of frost within the next 12 hours.{% else %}Temperature has dropped to {{ states(trigger.entity_id) }} {{ state_attr(trigger.entity_id, 'unit_of_measurement') }}.{% endif %}
         {% if irrigation_target != '' and irrigation_target != none %}Irrigation shut down automatically. {% endif %}Protect sensitive plants and check exposed pipes.

@@ -58,19 +58,18 @@ and bearing stay empty until there is a strike; their `status_text` attribute th
 kilometres that separates "near" from "clear" for `sensor.ws_lightning_proximity`.
 Default is 8 km.
 
-The safety standard for outdoor activities is typically: cease activities when
-lightning is within 10 km, resume when the clearance timer exceeds 30 minutes.
+This timer measures the interval since your station last detected lightning. If you hear thunder, take shelter and wait at least 30 minutes after the last thunder you hear. [National Weather Service lightning guidance](https://www.weather.gov/safety/lightning-tips)
 
 ---
 
-## Safe-to-go-outside automation
+## Detection interval notification
 
-The **Lightning Safety** blueprint does this for you. If you imported it before 3.0.0,
-re-import it: the new version ignores the jump from `unknown` after a restart, so a restart
-cannot send a false "all clear". Your own automation needs the same guard:
+The Lightning Safety blueprint sends an update when the configured interval elapses.
+Re-import the blueprint to update its notification wording. It requires a numeric previous
+reading so a restart cannot trigger a notification on its own.
 
 ```yaml
-alias: "Lightning: all-clear notification"
+alias: "Lightning detection interval"
 triggers:
   - trigger: numeric_state
     entity_id: sensor.ws_lightning_clearance
@@ -82,7 +81,7 @@ conditions:
 actions:
   - action: notify.mobile_app_phone
     data:
-      title: "Lightning clear"
+      title: "Lightning detection update"
       message: >
         No lightning detected for {{ states('sensor.ws_lightning_clearance') | int }} minutes.
 ```

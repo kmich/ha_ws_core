@@ -91,6 +91,46 @@ async def test_met_no_provider_fetch():
     assert "hourly" in result
 
 
+@pytest.mark.asyncio
+async def test_met_six_hour_rain_split_at_local_midnight():
+    from zoneinfo import ZoneInfo
+
+    from homeassistant.util import dt as dt_util
+
+    timeseries = [
+        {"time": "2026-01-03T22:00:00Z", "data": {"next_6_hours": {"details": {"precipitation_amount": 12}}}},
+        {"time": "2026-01-04T04:00:00Z", "data": {"next_1_hours": {"details": {"precipitation_amount": 1}}}},
+    ]
+    session = MagicMock()
+    resp = session.get.return_value.__aenter__.return_value
+    resp.status = 200
+    resp.json = AsyncMock(return_value={"properties": {"timeseries": timeseries}})
+    previous_tz = dt_util.get_default_time_zone()
+    dt_util.set_default_time_zone(ZoneInfo("Europe/London"))
+    try:
+        result = await MetNoProvider().async_fetch(session, 51, 0)
+    finally:
+        dt_util.set_default_time_zone(previous_tz)
+    assert [(row["date"], row["precip_mm"]) for row in result["daily"]] == [("2026-01-03", 4), ("2026-01-04", 9)]
+
+
+@pytest.mark.parametrize(
+    ("summary", "expected"),
+    [
+        ("Mostly Sunny", 1),
+        ("Mostly Clear", 1),
+        ("Partly Sunny", 2),
+        ("Sunny then Chance Showers And Thunderstorms", 95),
+        ("Freezing Rain", 66),
+        ("Heavy Rain Showers", 82),
+    ],
+)
+def test_nws_qualified_and_mixed_forecasts(summary, expected):
+    from custom_components.ws_core.providers.nws_noaa import _forecast_to_wmo
+
+    assert _forecast_to_wmo(summary) == expected
+
+
 def _ha_entity_hass(attributes: dict, daily: list[dict], hourly: list[dict]) -> MagicMock:
     hass = MagicMock()
     state = MagicMock()
@@ -103,6 +143,22 @@ def _ha_entity_hass(attributes: dict, daily: list[dict], hourly: list[dict]) -> 
 
     hass.services.async_call = AsyncMock(side_effect=_call)
     return hass
+
+
+@pytest.mark.asyncio
+async def test_legacy_subdaily_forecast_rejects_bad_units_and_nonfinite_values():
+    forecast = [
+        {"datetime": "2026-10-28T11:00:00Z", "temperature": 42, "wind_speed": float("inf")},
+        {"datetime": "2026-10-28T12:00:00Z", "temperature": 43},
+    ]
+    hass = _ha_entity_hass({"temperature_unit": "invalid", "forecast": forecast}, [], [])
+    before = datetime(2026, 10, 28, 11, tzinfo=UTC)
+    with patch("custom_components.ws_core.providers.ha_weather_entity.dt_util.utcnow", return_value=before):
+        result = await HaWeatherEntityProvider(hass).async_fetch(MagicMock(), 0, 0, api_key="weather.local")
+    assert result["daily"] == []
+    assert len(result["hourly"]) == 2
+    assert result["hourly"][0]["temp_c"] is None
+    assert result["hourly"][0]["wind_kmh"] is None
 
 
 @pytest.mark.asyncio
@@ -169,7 +225,7 @@ async def test_pirate_weather_precip_units_and_missing():
                         "time": 1763337600,
                         "temperatureHigh": 4.0,
                         "temperatureLow": -1.0,
-                        "precipAccumulation": 1.25,  # cm -> 12.5 mm
+                        "precipAccumulation": 1.25,  # Mixed frozen depth in cm
                         "windSpeed": 3.0,
                         "precipProbability": 0.7,
                         "icon": "sleet",
@@ -199,7 +255,7 @@ async def test_pirate_weather_precip_units_and_missing():
     session.get.return_value = cm
 
     res = await provider.async_fetch(session, 50.0, 10.0, api_key="secret")
-    assert res["daily"][0]["precip_mm"] == pytest.approx(12.5)
+    assert res["daily"][0]["precip_mm"] is None
     assert res["daily"][1]["precip_mm"] is None
     assert res["hourly"][0]["precip_mm"] == pytest.approx(1.4)
     assert res["hourly"][1]["precip_mm"] is None
@@ -808,3 +864,37 @@ async def test_next_hour_entity_keeps_an_open_window_open_across_refreshes():
         assert len(starts) == 1  # the open window keeps the time it opened
     finally:
         dt_util.set_default_time_zone(old_tz)
+
+
+@pytest.mark.parametrize(
+    ("code", "condition"),
+    [
+        (30, "snowy-rainy"),
+        (78, "snowy-rainy"),
+        (42, "pouring"),
+        (222, "snowy"),
+        (138, "lightning-rainy"),
+        (235, "hail"),
+    ],
+)
+def test_meteo_concept_phenomena(code, condition):
+    from custom_components.ws_core.providers.meteo_france import _MF_TO_WMO
+    from custom_components.ws_core.weather import _weathercode_to_condition
+
+    assert _weathercode_to_condition(_MF_TO_WMO[code]) == condition
+
+
+def test_pirate_precipitation_uses_water_equivalent_and_local_day_length():
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    from custom_components.ws_core.providers.pirate_weather import _daily_precip_mm
+
+    tz = ZoneInfo("Europe/Athens")
+    start = int(datetime(2026, 3, 29, tzinfo=tz).timestamp())
+    day = {"time": start, "precipIntensity": 1.0, "precipAccumulation": 20}
+    assert _daily_precip_mm(day, {}, start - 60, tz) == 23
+    hour = start + 22 * 3600
+    assert _daily_precip_mm(day, {hour: 1.5}, hour + 60, tz) == 1.5
+    assert _daily_precip_mm(day, {}, hour + 60, tz) is None
+    assert _daily_precip_mm({"precipAccumulation": 1.25, "liquidAccumulation": 1.25}, {}, None, tz) == 12.5

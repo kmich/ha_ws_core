@@ -21,7 +21,9 @@ from custom_components.ws_core.algorithms import (
     calculate_cloud_base_m,
     calculate_delta_t,
     calculate_dew_point,
+    calculate_dominant_wind_direction,
     calculate_freezing_level_m,
+    calculate_gdd_contribution,
     calculate_heat_index,
     calculate_humidex,
     calculate_max_solar_radiation,
@@ -38,12 +40,14 @@ from custom_components.ws_core.algorithms import (
     calculate_wbgt_simplified,
     calculate_wet_bulb,
     calculate_wind_chill,
+    calculate_wind_direction_variability,
     classify_precip_phase,
     clearness_to_cloud_cover,
     compute_fwi,
     direction_to_quadrant,
     estimate_snowfall_cm,
     et0_hargreaves,
+    et0_hourly_estimate,
     et0_penman_monteith,
     extraterrestrial_radiation_mj,
     fog_probability,
@@ -57,6 +61,25 @@ from custom_components.ws_core.algorithms import (
     wind_speed_to_beaufort,
     zambretti_forecast,
 )
+
+
+def test_saturated_wet_bulb_and_capped_hot_nights():
+    assert calculate_wet_bulb(37.0, 100.0) == 37.0
+    assert calculate_wet_bulb(45.0, 99.0) <= 45.0
+    assert calculate_gdd_contribution(40, 32, 10, 30) == 20
+    assert calculate_gdd_contribution(9, 6, 10, 30) == 0
+
+
+def test_fractional_solar_hours_conserve_daily_et0():
+    assert et0_hourly_estimate(8, 5.5) == et0_hourly_estimate(8, 17.5) > 0
+    for fraction in (0, 0.25, 0.5, 0.75):
+        assert sum(et0_hourly_estimate(8, h + fraction) for h in range(24)) == pytest.approx(8, abs=0.005)
+
+
+def test_opposing_winds_have_no_finite_direction_or_spread():
+    assert calculate_dominant_wind_direction([90, 270]) is None
+    assert calculate_wind_direction_variability([90, 270]) is None
+    assert calculate_dominant_wind_direction([359, 1]) == 0
 
 
 class TestDewPoint:

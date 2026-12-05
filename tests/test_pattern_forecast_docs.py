@@ -158,7 +158,59 @@ def test_blueprint_early_warning_input(name):
     assert not fires("sensor.ws_pattern_frost_12h", "unknown", "skilled")
 
 
-def test_original_temperature_trigger_is_untouched():
+@pytest.mark.parametrize(
+    "rain, unit, probability, allowed",
+    [
+        ("0", "in", "0", True),
+        ("0.4", "in", "0", False),
+        ("9", "mm", "29", True),
+        ("10", "mm", "0", False),
+        ("1", "mm", "30", False),
+        ("unknown", "mm", "0", False),
+        ("1", "mm", "unavailable", False),
+        ("1", "unknown", "0", False),
+    ],
+)
+async def test_irrigation_inputs(hass, rain, unit, probability, allowed):
+    from homeassistant.helpers.template import Template
+
+    hass.states.async_set("sensor.rain", rain, {"unit_of_measurement": unit})
+    hass.states.async_set("sensor.probability", probability)
+    variables = {
+        "rain_today_sensor": "sensor.rain",
+        "rain_skip_threshold_mm": 10,
+        "rain_probability_sensor": "sensor.probability",
+        "rain_prob_threshold": 30,
+    }
+    conditions = _load_blueprint("irrigation_rain_skip")["condition"]
+    assert all(Template(c["value_template"], hass).async_render(variables) for c in conditions) is allowed
+
+
+@pytest.mark.parametrize("name", ["frost_alert", "freeze_alert", "heat_stress"])
+@pytest.mark.parametrize("value, unit, expected", [("32", "°F", 0), ("1", "°C", 1), ("unknown", "°F", None)])
+async def test_frost_trigger_compares_in_celsius(hass, name, value, unit, expected):
+    from homeassistant.helpers.template import Template
+
+    hass.states.async_set("sensor.outdoor", value, {"unit_of_measurement": unit})
+    trigger = _load_blueprint(name)["trigger"][0]
+    state = hass.states.get("sensor.outdoor")
+    assert Template(trigger["value_template"], hass).async_render({"state": state}) == expected
+
+
+@pytest.mark.parametrize(
+    ("gust", "unit", "fires"), [(54, "km/h", False), (35, "mph", True), (20, "m/s", True), ("unknown", "mph", False)]
+)
+async def test_high_wind_uses_pressure_change_and_wind_units(hass, gust, unit, fires):
+    from homeassistant.helpers.template import Template
+
+    hass.states.async_set("sensor.gust", str(gust), {"unit_of_measurement": unit})
+    hass.states.async_set("sensor.trend", "falling_rapidly", {"change_3h_hpa": -1.6})
+    trigger = _load_blueprint("high_wind")["trigger"][0]
+    variables = {"gust_sensor": "sensor.gust", "trend_sensor": "sensor.trend", "threshold": 15}
+    assert Template(trigger["value_template"], hass).async_render(variables) is fires
+
+
+def test_temperature_triggers_keep_the_configured_threshold():
     first = _load_blueprint("frost_alert")["trigger"][0]
     assert first["platform"] == "numeric_state" and first["below"] == "<input:freeze_threshold>"
     first = _load_blueprint("freeze_alert")["trigger"][0]
