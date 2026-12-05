@@ -4,6 +4,10 @@
 
 The raw pressure-trend sensor and its MQTT topic now report the hourly slope in hPa/h. Older readings in Recorder used the three-hour change under the same unit label. Divide thresholds tuned to those readings by three to keep their previous sensitivity. The station summary and Pattern Forecast continue to use a three-hour tendency.
 
+The `change_3h_hpa` and `change_3h` attributes of `sensor.ws_pressure_trend` now hold the fitted three-hour tendency (three times the hourly slope). In 3.0.x they held the difference between the first and last reading of the configured trend window, which could span up to six hours. `sensor.ws_pressure_change_window` still reports that window difference.
+
+**Re-import Storm Alert.** Home Assistant does not update imported blueprints. An old copy keeps its -1.6 threshold, which on the new hourly scale needs a drop of 4.8 hPa in three hours, so its alerts become three times less sensitive without any warning. The 3.1 blueprint uses -0.5333 hPa/h, the same 1.6 hPa three-hour drop as before.
+
 Re-import Irrigation Rain Skip to pick up the missing-input check and inch conversion. Re-import the frost and freeze alert blueprints if your temperature entity reports Fahrenheit or kelvin. The configured alert threshold is in Celsius. Re-import Heat Stress, Storm Alert, Storm Warning (High Wind), and Lightning Safety for their corrected thresholds and notification wording.
 
 ## From 2.x to 3.0

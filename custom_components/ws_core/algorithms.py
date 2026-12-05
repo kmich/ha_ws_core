@@ -2646,7 +2646,8 @@ def calculate_wind_direction_variability(directions: list[float]) -> float | Non
     if r_bar < 1e-12:
         return None  # The circular standard deviation is unbounded.
     r_bar = min(r_bar, 1.0)
-    csd = math.degrees(math.sqrt(-2.0 * math.log(r_bar)))
+    # max() keeps a perfectly steady direction at 0.0 rather than -0.0.
+    csd = math.degrees(math.sqrt(max(0.0, -2.0 * math.log(r_bar))))
     return round(csd, 1)
 
 

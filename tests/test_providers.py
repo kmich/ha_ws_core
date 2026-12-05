@@ -123,6 +123,12 @@ async def test_met_six_hour_rain_split_at_local_midnight():
         ("Sunny then Chance Showers And Thunderstorms", 95),
         ("Freezing Rain", 66),
         ("Heavy Rain Showers", 82),
+        ("Rain And Snow", 68),
+        ("Light Rain And Snow Likely", 68),
+        ("Chance Rain And Snow Showers", 83),
+        ("Snow And Rain", 68),
+        ("Chance Snow Showers", 85),
+        ("Light Snow", 71),
     ],
 )
 def test_nws_qualified_and_mixed_forecasts(summary, expected):

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import os
 import sys
 
@@ -80,6 +81,13 @@ def test_opposing_winds_have_no_finite_direction_or_spread():
     assert calculate_dominant_wind_direction([90, 270]) is None
     assert calculate_wind_direction_variability([90, 270]) is None
     assert calculate_dominant_wind_direction([359, 1]) == 0
+
+
+def test_steady_wind_direction_has_positive_zero_spread():
+    for directions in ([0, 0, 0], [45] * 50, [270.0] * 3):
+        spread = calculate_wind_direction_variability(directions)
+        assert spread == 0.0
+        assert math.copysign(1.0, spread) == 1.0
 
 
 class TestDewPoint:
