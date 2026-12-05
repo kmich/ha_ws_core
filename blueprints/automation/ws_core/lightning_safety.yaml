@@ -1,8 +1,8 @@
 blueprint:
   name: "WS Core: Lightning Safety Alert"
   description: >
-    Sends alerts when lightning is detected nearby, and notifies when the area
-    is clear (≥30 minutes since last strike). Works with physical sensors
+    Sends alerts when lightning is detected nearby, and reports the elapsed time since the
+    last detected strike. Works with physical sensors
     (Ecowitt WH57, Tempest) or the free Blitzortung HA integration.
   domain: automation
   source_url: https://github.com/kmich/ha_ws_core/blob/main/blueprints/automation/ws_core/lightning_safety.yaml
@@ -30,8 +30,8 @@ blueprint:
       selector:
         text:
     clearance_minutes:
-      name: Safe clearance time (minutes)
-      description: Minutes since last strike before sending all-clear
+      name: Detection interval (minutes)
+      description: Minutes since the last detected strike before sending an update
       default: 30
       selector:
         number:
@@ -86,10 +86,10 @@ action:
         sequence:
           - action: !input notify_target
             data:
-              title: "Lightning All Clear"
+              title: "Lightning Detection Update"
               message: >
                 No lightning detected for {{ states(lightning_clearance_sensor) | int }} minutes.
-                Safe to resume outdoor activities.
+                Stay sheltered for at least 30 minutes after the last thunder you hear.
               data:
                 tag: ws_core_lightning
 

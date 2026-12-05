@@ -42,6 +42,7 @@ plugins:
   - search
 
 exclude_docs: |
+  v3.1-review.md
   v3-review-2026-11-17.md
   deep_review_and_v3_roadmap.md
   v3.0.0-release-plan.md
@@ -65,7 +66,7 @@ nav:
   - Home: index.md
   - Quickstart: quickstart.md
   - Hardware Mapping: hardware_mapping.md
-  - Upgrading to 3.0: upgrading.md
+  - Upgrading: upgrading.md
   - Use Cases: use_cases.md
   - Sensors Reference: sensors.md
   - Forecast Providers: forecast_providers.md

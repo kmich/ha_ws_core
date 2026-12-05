@@ -246,7 +246,7 @@ def _data(**kw):
         KEY_DEW_POINT_C: 8.0,
         KEY_NORM_PRESSURE_HPA: 1010.0,
         const.KEY_SEA_LEVEL_PRESSURE_HPA: 1013.0,
-        const.KEY_PRESSURE_TREND_HPAH: -0.2,
+        const.KEY_PRESSURE_TREND_3H: -0.2,
         KEY_NORM_WIND_SPEED_MS: 3.0,
         KEY_NORM_WIND_GUST_MS: 5.0,
         KEY_NORM_WIND_DIR_DEG: 270.0,

@@ -277,7 +277,8 @@ class TestV3Services:
             with pytest.raises(ServiceValidationError):
                 await hass.services.async_call(DOMAIN, svc, data, blocking=True, return_response=True)
 
-    async def test_weather_window_notification_blueprint_fires_15_min_before_start(self, hass):
+    async def test_weather_window_notification_blueprint_fires_15_min_before_start(self, hass, tmp_path):
+        hass.config.config_dir = str(tmp_path)
         src_bp = (
             pathlib.Path(__file__).resolve().parents[1]
             / "blueprints/automation/ws_core/weather_window_notification.yaml"

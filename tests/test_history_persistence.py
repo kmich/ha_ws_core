@@ -108,8 +108,9 @@ class TestHistoryRoundTrip:
             src.runtime.gust_history_24h.append((ts, 5.0 + i))
             src.runtime.rain_total_history_24h.append((ts, 100.0 + i))
             src._rain_rate_history_24h.append((ts, 2.0 + i))
-        src.runtime.pressure_history.extend([1010.0, 1011.0, 1012.0])
-        src.runtime.pressure_history_ts = now
+        src.runtime.pressure_history.extend(
+            (now - timedelta(minutes=minutes), value) for minutes, value in [(40, 1010.0), (15, 1011.0), (0, 1012.0)]
+        )
         src._rain_today_mm = 12.5
         src._rain_today_date = today
         src._rain_today_last_total = 137.0
@@ -128,7 +129,7 @@ class TestHistoryRoundTrip:
         assert len(dst.runtime.temp_history_24h) == 3
         assert [round(v, 1) for _, v in dst.runtime.temp_history_24h] == [20.0, 21.0, 22.0]
         assert [round(v, 1) for _, v in dst._rain_rate_history_24h] == [2.0, 3.0, 4.0]
-        assert list(dst.runtime.pressure_history) == [1010.0, 1011.0, 1012.0]
+        assert dst.runtime.pressure_history == src.runtime.pressure_history
         assert dst._rain_today_mm == 12.5
         assert dst._rain_today_last_total == 137.0
         assert dst._wind_run_km == 42.0
@@ -215,10 +216,11 @@ class TestHistoryRoundTrip:
         blob = {
             "temp_history_24h": [["not-a-date", 1.0], [dt_util.utcnow().isoformat(), 22.0], ["x"]],
             "pressure_history": ["bad", 1009.0],
+            "pressure_history_ts": dt_util.utcnow().isoformat(),
         }
         dst._restore_history_state(blob)
         assert [v for _, v in dst.runtime.temp_history_24h] == [22.0]
-        assert list(dst.runtime.pressure_history) == [1009.0]
+        assert [v for _, v in dst.runtime.pressure_history] == [1009.0]
 
     def test_season_chill_persists_across_days(self):
         src = _coord()

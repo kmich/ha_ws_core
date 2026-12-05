@@ -2734,7 +2734,7 @@ views:
                       var forecast = (window._zl && window._zl[forecastRaw2]) || forecastRaw2.replace(/_/g, ' ') || '--';
                       var zNum = (states['sensor.ws_zambretti_number'] || {}).state || '--';
                       var trend = ((states['sensor.ws_pressure_trend'] || {}).state || '--').replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
-                      var trendRaw = parseFloat((states['sensor.ws_pressure_trend'] || {}).state);
+                      var trendRaw = parseFloat(states['sensor.ws_pressure_trend']?.attributes?.trend_rate_hpah);
                       var change = parseFloat((states['sensor.ws_pressure_change_window'] || {}).state);
                       var trendColor = !isNaN(change) ? (change > 0.8 ? '#10b981' : change < -0.8 ? '#ef4444' : 'rgba(255,255,255,0.7)') : 'rgba(255,255,255,0.7)';
                       var changeStr = !isNaN(change) ? (change >= 0 ? '+' : '') + change.toFixed(1) + ' hPa/3h' : '--';

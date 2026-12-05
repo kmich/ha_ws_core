@@ -75,6 +75,12 @@ trigger_variables:
 trigger:
   - platform: numeric_state
     entity_id: !input temperature_sensor
+    value_template: >-
+      {% set unit = state.attributes.get('unit_of_measurement') %}
+      {% set value = state.state | float(none) %}
+      {{ none if value is none else
+         (value - 32) * 5 / 9 if unit == '°F' else
+         value - 273.15 if unit == 'K' else value if unit == '°C' else none }}
     below: !input freeze_threshold
     for:
       minutes: 5
@@ -107,11 +113,12 @@ action:
         Early warning: Pattern Forecast gives a {{ states(pattern_sensor) | round(0) }}% chance of frost
         within the next 12 hours. Check outdoor plants and pipes.
         {% else %}
-        Temperature has dropped to {{ states(trigger.entity_id) | round(1) }}°C
+        Temperature has dropped to {{ states(trigger.entity_id) }} {{ state_attr(trigger.entity_id, 'unit_of_measurement') }}
         (below your {{ threshold }}°C threshold).
-        {% set frost = states('sensor.' + trigger.entity_id.split('.')[1].replace('temperature', 'frost_point')) %}
+        {% set frost_entity = 'sensor.' + trigger.entity_id.split('.')[1].replace('temperature', 'frost_point') %}
+        {% set frost = states(frost_entity) %}
         {% if frost != 'unavailable' and frost != 'unknown' %}
-        Frost point: {{ frost | round(1) }}°C.
+        Frost point: {{ frost }} {{ state_attr(frost_entity, 'unit_of_measurement') }}.
         {% endif %}
         Check outdoor plants and pipes.
         {% endif %}

@@ -43,7 +43,7 @@ Moisture codes advance once per calendar day, on the first reading at or after 1
 local time (the FWI system is defined on noon observations), and persist across HA
 restarts. For the rest of the day ISI, BUI, FWI and DSR follow the current wind while the
 moisture codes stay fixed. Before the first noon after installation the sensors show the
-Van Wagner (1987) standard start values, and they self-correct within a few days.
+Van Wagner (1987) standard start values. The deeper moisture codes can take weeks to reflect local conditions. After a restart or gauge outage the available rainfall history can cover less than a full day.
 
 ### Derived indices
 
@@ -76,12 +76,10 @@ primary Fire Risk switch.
 
 ## McArthur Fire Danger Index (FFDI)
 
-Used operationally in Australia by the Bureau of Meteorology. Computed from
-temperature, relative humidity, wind speed, and the FWI drought factor (which
-approximates soil moisture depletion).
-
-`sensor.ws_ffdi` — values above 50 correspond to Catastrophic (Code Red) conditions
-in the Australian rating system.
+The integration computes the McArthur FFDI using temperature, relative humidity and wind
+speed. It assumes a drought factor of 10 (maximum drought) for every calculation. Actual
+fuel moisture can differ substantially from this assumption. Australian state and territory
+fire agencies issue official local danger ratings. [Bureau of Meteorology fire weather services](https://www.bom.gov.au/resources/learn-and-explore/fire-weather-knowledge-centre/fire-weather-services)
 
 ---
 

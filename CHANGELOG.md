@@ -2,6 +2,26 @@
 
 All notable changes to Weather Station Core are documented here.
 
+## [3.1.0] - 2026-12-05
+
+### Weather calculations and forecasts
+
+- The raw pressure trend now reports hPa per hour using the actual sample times. The three-hour tendency still feeds Zambretti, thunderstorm risk and Pattern Forecast. **Upgrade note:** recorded history retains the old scale. For a custom threshold tuned to 3.0.2 readings, divide the threshold by three to preserve its sensitivity. A threshold chosen in physical hPa/h can stay as configured. **Re-import the Storm Alert blueprint:** an old copy keeps a -1.6 threshold that is now three times less sensitive.
+- The `change_3h_hpa` and `change_3h` attributes of the Pressure Trend sensor now report the fitted three-hour tendency. They previously reported the change across the configured trend window, which can be up to six hours. The Pressure Change Window sensor still reports that window change.
+- Rolling temperature, gust, rain and wind-direction statistics expire during outages. Calm winds no longer contribute parked vane bearings to the 24-hour direction. Opposing winds with a zero resultant have no dominant bearing.
+- Hourly evapotranspiration integrates the daylight fraction of the hour. Growing-degree days stay capped when the overnight minimum exceeds the crop cap. Wet-bulb temperature equals air temperature at saturation. Light snowfall accumulates before display rounding, including when a station updates several times per minute.
+- MET Norway daily rain totals use the full precipitation interval and apportion intervals that cross local midnight. Pirate Weather reports liquid-water equivalent for mixed precipitation when the forecast supports it. Snow showers, heavy rain, mixed NWS phrases (including "Rain And Snow") and Météo Concept conditions have corrected mappings.
+- Forecast skill scoring uses distinct hours within the six-hour window and the matching local date. An unobserved dry spell cannot train the rain model. An empty provider response preserves the last successful cache for its normal validity period.
+- Legacy Home Assistant weather entities with subdaily forecasts feed hourly rows. Unsupported explicit units and non-finite measurements yield missing values. Sea-temperature coordinates can be set on the equator or prime meridian.
+
+### Integration, automation and maintenance
+
+- MQTT discovery retries incomplete publication and cleans up the configured station prefix on unload. Diagnostics use the effective source mapping and redact Windy and OpenWeatherMap station IDs. Upload failures omit server response bodies from logs.
+- Missing wind or rain readings suspend the Canadian Fire Weather Index. Missing rain readings also suspend the daily irrigation deficit.
+- The irrigation blueprint checks both inputs before opening a zone and converts inches to the selected millimetre threshold. Frost and freeze alerts compare Fahrenheit or kelvin observations against their Celsius thresholds. Re-import these blueprints to update installed copies.
+- UTCI at 0 °C now shows slight cold stress. The heat and wind blueprints handle display units, the storm alert preserves its three-hour drop threshold, and the lightning notification reports the last detection. The fire guide documents the fixed drought factor used by McArthur FFDI.
+- Pattern Forecast wind-history replay visits only the readings overlapping each five-minute bin. The test socket workaround now applies only on Windows. The manual release workflow tags the commit used to build the ZIP.
+
 ## [3.0.2] - 2026-12-04
 
 ### Fixed

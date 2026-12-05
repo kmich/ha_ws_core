@@ -522,7 +522,7 @@ class TestDiagnostics:
         entry = MagicMock()
         entry.title = "My Weather Station"
         entry.data = {CONF_SOURCES: SOURCES}
-        entry.options = {}
+        entry.options = {CONF_SOURCES: {"temperature": "sensor.outdoor_updated"}}
         entry.entry_id = "test_entry_123"
 
         # Create a mock coordinator
@@ -542,6 +542,7 @@ class TestDiagnostics:
 
         assert isinstance(result, dict)
         assert result["title"] == "My Weather Station"
+        assert result["sources"] == entry.options[CONF_SOURCES]
         assert result["version"] == expected_version
         assert "entry_data" in result
         assert "sensor_stats" in result

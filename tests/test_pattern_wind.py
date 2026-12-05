@@ -32,6 +32,12 @@ def test_stale_and_incomplete_periods_are_not_replayed():
     assert direction_vectors([(0, "90")], 0, 299, 600) == {}
 
 
+def test_duplicate_timestamps_use_last_report_and_held_value_spans_bins():
+    rows = [(0, "90"), (0, "0"), (600, "unknown")]
+    vectors = direction_vectors(rows, 0, 900, 600)
+    assert vectors == {0: (0.0, 1.0), 300: (0.0, 1.0)}
+
+
 def test_valid_speed_is_kept_without_direction_in_live_bins():
     eng = PatternEngine(Thresholds())
     ts = NOW.timestamp()

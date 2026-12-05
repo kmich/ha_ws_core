@@ -70,9 +70,10 @@ Irrigation needed (mm) = ETₒ × Kc − effective_rainfall
 Where `Kc` is a crop coefficient (typically 0.6-1.2 depending on crop type and
 growth stage). See FAO-56 Annex tables for crop coefficients.
 
-The `sensor.ws_irrigation_deficit` entity (part of the Comfort Indices group)
-computes this value automatically using the Penman-Monteith ET₀ and today's
-rainfall accumulation.
+The `sensor.ws_irrigation_deficit` entity reports the positive difference between
+the Hargreaves–Samani reference ET₀ estimate and measured rain since local midnight.
+It assumes a crop coefficient of 1 and counts all measured rain. The value is
+unknown while the rain gauge is unavailable.
 
 ---
 

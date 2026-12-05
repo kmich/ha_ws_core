@@ -1286,6 +1286,18 @@ class TestComputeSnow:
         assert data2[KEY_SNOW_THIS_MONTH_CM] == data2[KEY_SNOW_TODAY_CM]
         assert data2[KEY_SNOW_THIS_YEAR_CM] == data2[KEY_SNOW_TODAY_CM]
 
+    def test_light_snow_accumulation_is_independent_of_update_frequency(self):
+        totals = []
+        start = dt_util.utcnow()
+        for seconds in (5, 60):
+            coord = _make_coordinator()
+            coord.snow_enabled = True
+            for elapsed in range(0, 3601, seconds):
+                coord._compute_snow(self._data(rain_rate=0.2), start + timedelta(seconds=elapsed))
+            totals.append(coord._snow_today_cm)
+        assert totals[0] == pytest.approx(totals[1])
+        assert totals[0] > 0.1
+
     def test_a_long_gap_is_capped_not_fully_attributed(self):
         from custom_components.ws_core.const import KEY_SNOW_TODAY_CM
 
@@ -1606,6 +1618,27 @@ class TestLifecycleAndBackoff:
         coord.runtime.forecast_inflight = False
         coord._get_cached_or_schedule_forecast(t0 + timedelta(seconds=5))
         assert len(scheduled) == 1
+
+    async def test_empty_provider_result_preserves_successful_cache_and_timestamp(self):
+        from unittest.mock import AsyncMock
+
+        coord = _make_coordinator()
+        coord.config_entry = None
+        coord.forecast_enabled = True
+        coord.entry_options["forecast_provider"] = "open_meteo"
+        coord.forecast_lat, coord.forecast_lon = 38.0, 24.0
+        coord._forecast_cache = previous = {"daily": [{"date": "2026-11-17"}]}
+        coord.runtime.last_forecast_fetch = last = datetime(2026, 11, 17, tzinfo=UTC)
+        provider = MagicMock()
+        provider.async_fetch = AsyncMock(return_value={"daily": [], "hourly": []})
+        with (
+            patch("custom_components.ws_core.coordinator.async_get_clientsession"),
+            patch("custom_components.ws_core.coordinator.get_provider", return_value=provider),
+        ):
+            await coord._async_fetch_forecast()
+        assert coord._forecast_cache is previous
+        assert coord.runtime.last_forecast_fetch == last
+        assert coord.runtime.forecast_consecutive_failures == 1
 
     async def test_fetch_clears_inflight_flag_on_unexpected_error_and_cancellation(self):
         import asyncio

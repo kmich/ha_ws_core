@@ -55,6 +55,40 @@ def test_wind_smoothing_advances_only_on_tick():
     assert coord.runtime.smoothed_wind_dir > 0.0
 
 
+def test_missing_samples_and_republishes_expire_at_24_hours():
+    coord = _make_coordinator()
+    recent = (NOW - timedelta(hours=24), 1.0)
+    history = deque([(recent[0] - timedelta(seconds=1), 100.0), recent])
+    assert list(coord._history_view(history, NOW, None, False)) == [recent]
+    assert len(history) == 2
+    assert list(coord._history_view(history, NOW, 2, False)) == [recent, (NOW, 2)]
+    assert list(coord._history_view(history, NOW, None, True)) == [recent]
+    assert list(history) == [recent]
+
+
+def test_parked_vane_does_not_change_dominant_bearing():
+    coord = _make_coordinator()
+    coord._compute_derived_wind({}, NOW, 4, 5, 90)
+    data = {}
+    coord._compute_derived_wind(data, NOW + timedelta(minutes=1), 0, 0, 180)
+    assert data[cmod.KEY_DOMINANT_WIND_DIR] == 90
+    assert len(coord._wind_dir_history_24h) == 1
+
+
+def test_pressure_rate_and_forecast_tendency_use_elapsed_hours():
+    coord = _make_coordinator()
+    for minutes in (0, 15, 75):
+        data = {}
+        trend, _ = coord._compute_derived_pressure(data, NOW + timedelta(minutes=minutes), 15, 1000 + minutes / 60, 50)
+    assert data[cmod.KEY_PRESSURE_TREND_HPAH] == pytest.approx(1.0)
+    assert data[cmod.KEY_PRESSURE_CHANGE_WINDOW_HPA] == pytest.approx(1.25)
+    assert data[cmod.KEY_PRESSURE_TREND_3H] == trend == pytest.approx(3.0)
+    recovered = {}
+    coord._compute_derived_pressure(recovered, NOW + timedelta(days=2), 15, 985, 50)
+    assert len(coord.runtime.pressure_history) == 1
+    assert recovered[cmod.KEY_PRESSURE_TREND_HPAH] == 0
+
+
 def _rain_coord():
     coord = _make_coordinator()
     coord._rain_today_date = "2026-06-01"

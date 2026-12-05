@@ -60,6 +60,15 @@ class TestApiRainProbForWindow:
         # The 95 % at hour 7 is outside the window; the daily 90 % is not used.
         assert api_rain_prob_for_window(fc, NOW_HOUR) == (70.0, API_BASIS_HOURLY)
 
+    def test_sparse_and_duplicate_hours_cannot_borrow_coverage(self):
+        fc = {
+            "hourly": _hourly(9, [90]) * 3 + _hourly(20, [95, 95, 95]),
+            "daily": [{"date": "2026-10-26", "precip_prob": 100}, {"date": "2026-10-27", "precip_prob": 0}],
+        }
+        assert api_rain_prob_for_window(fc, NOW_HOUR) == (0, API_BASIS_DAILY)
+        fc["daily"].pop()
+        assert api_rain_prob_for_window(fc, NOW_HOUR) == (None, None)
+
     def test_skips_hours_before_now(self):
         fc = {"hourly": _hourly(7, [100, 100, 10, 10, 10, 10, 10, 10])}
         assert api_rain_prob_for_window(fc, NOW_HOUR) == (10.0, API_BASIS_HOURLY)
@@ -137,6 +146,7 @@ class TestSkillWindow:
     def _coordinator(self, forecast: dict | None) -> SimpleNamespace:
         return SimpleNamespace(
             _forecast_cache=forecast,
+            _published_forecast=lambda fc, now: fc,
             _learning_state=LearningState(),
             _skill_window_start=None,
             _skill_window_local_prob=None,
@@ -144,6 +154,14 @@ class TestSkillWindow:
             _skill_window_api_basis=None,
             _skill_window_rain_seen=False,
         )
+
+    def test_outage_and_rain_after_window_are_not_scored_as_observations(self):
+        coord = self._coordinator({"daily": [{"precip_prob": 90}]})
+        start = datetime(2026, 10, 27, 9, tzinfo=UTC)
+        update = WSStationCoordinator._update_forecast_skill_window
+        update(coord, {KEY_RAIN_PROBABILITY: 30, KEY_RAIN_RATE_FILT: 0}, start)
+        update(coord, {KEY_RAIN_RATE_FILT: 0.5}, start + timedelta(hours=8))
+        assert not coord._learning_state.forecast_outcomes
 
     def test_window_records_hourly_provider_chance_and_basis(self):
         start = datetime(2026, 10, 27, 9, 5, tzinfo=UTC)
