@@ -59,6 +59,11 @@ def make_coord(options: dict | None = None, sources: dict | None = None, states:
     hass.states.get = get
     hass.config.latitude = 38.0
     hass.config.longitude = 23.7
+    hass.config.elevation = 0
+    hass.config.time_zone = "Europe/Athens"
+    hass.data = {}
+    hass.loop.time.return_value = 0.0
+    hass.loop.call_at.return_value.when.return_value = 0.0
     data = {"entry_id": "abc", "sources": dict(sources or {}), **(options or {})}
     with patch.object(DataUpdateCoordinator, "__init__", lambda self, *a, **kw: None):
         coord = WSStationCoordinator(hass, data, {})

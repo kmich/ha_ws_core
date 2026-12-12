@@ -2,6 +2,12 @@
 
 All notable changes to Weather Station Core are documented here.
 
+## [3.1.1] - 2026-12-12
+
+### Fixed
+
+- **Current condition sunrise and sunset ([#227](https://github.com/kmich/ha_ws_core/issues/227)).** The sensor uses Home Assistant's calculated event times. It can show Sunrise for 30 minutes after sunrise and Sunset for 30 minutes before sunset. Low winter sun no longer triggers either label around midday.
+
 ## [3.1.0] - 2026-12-05
 
 ### Weather calculations and forecasts
