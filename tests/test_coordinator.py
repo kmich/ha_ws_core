@@ -12,6 +12,9 @@ from datetime import UTC, date, datetime, timedelta, timezone
 from unittest.mock import MagicMock, patch
 
 import pytest
+from astral import Observer
+from astral.sun import azimuth, sunrise, sunset
+from astral.sun import elevation as solar_elevation
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
@@ -28,6 +31,7 @@ from custom_components.ws_core.const import (
     ET0_RADIATION_SOURCE_SENSOR,
     KEY_ALERT_STATE,
     KEY_CONDITIONS_SUMMARY,
+    KEY_CURRENT_CONDITION,
     KEY_DATA_QUALITY,
     KEY_DEW_POINT_C,
     KEY_FEELS_LIKE_C,
@@ -128,6 +132,11 @@ def _make_coordinator(
     hass = MagicMock()
     hass.config.latitude = 37.9
     hass.config.longitude = 23.7
+    hass.config.elevation = elevation
+    hass.config.time_zone = "Europe/Athens"
+    hass.data = {}
+    hass.loop.time.return_value = 0.0
+    hass.loop.call_at.return_value.when.return_value = 0.0
 
     now = datetime.now(UTC)
     states = {
@@ -314,6 +323,57 @@ def _make_coordinator(
     coord._nowcast_cache = None
 
     return coord
+
+
+# ---------------------------------------------------------------------------
+# Tests: Current Condition
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("reference", "minutes", "held_condition", "expected"),
+    [
+        ("sunrise", 7, None, "sunrise"),
+        ("sunrise", 31, "sunrise", "sunny"),
+        ("solar_noon", -20, None, "sunny"),
+        ("solar_noon", 20, None, "sunny"),
+        ("sunset", -31, None, "sunny"),
+        ("sunset", -18, None, "sunset"),
+        ("sunset", 1, "sunset", "clear-night"),
+    ],
+)
+def test_current_condition_on_short_winter_day(monkeypatch, reference, minutes, held_condition, expected):
+    coord = _make_coordinator()
+    coord.hass.config.latitude = 58.5
+    coord.hass.config.longitude = 15.6
+    coord.hass.config.elevation = 0
+    coord.hass.config.time_zone = "Europe/Stockholm"
+    observer = Observer(58.5, 15.6)
+    day = date(2026, 12, 12)
+    rise = sunrise(observer, day)
+    setting = sunset(observer, day)
+    event_time = {"sunrise": rise, "sunset": setting, "solar_noon": rise + (setting - rise) / 2}[reference]
+    now = event_time + timedelta(minutes=minutes)
+    monkeypatch.setattr(dt_util, "utcnow", lambda: now)
+
+    is_day = rise <= now < setting
+    sun = coord.hass.states.get("sun.sun")
+    sun.state = "above_horizon" if is_day else "below_horizon"
+    sun.attributes = {"azimuth": azimuth(observer, now), "elevation": solar_elevation(observer, now)}
+    assert sun.attributes["elevation"] < 10
+    coord.runtime.condition_hold.current = held_condition
+    data = {}
+    coord._compute_condition(data, 4.0, 40.0, 1.0, 2.0, 0.0, -6.0, 40000.0 if is_day else 0.0, 0.0)
+    assert data[KEY_CURRENT_CONDITION] == expected
+
+
+def test_current_condition_without_sun_entity():
+    coord = _make_coordinator()
+    coord.hass.states.get = lambda _: None
+
+    data = {}
+    coord._compute_condition(data, 20.0, 40.0, 1.0, 2.0, 0.0, 6.0, 40000.0, 0.0)
+    assert data[KEY_CURRENT_CONDITION] == "sunny"
 
 
 # ---------------------------------------------------------------------------

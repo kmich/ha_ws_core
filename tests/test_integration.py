@@ -85,6 +85,9 @@ def _make_coordinator(**overrides):
     hass = MagicMock()
     hass.config.latitude = 37.9
     hass.config.longitude = 23.7
+    hass.config.elevation = 50
+    hass.config.time_zone = "Europe/Athens"
+    hass.data = {}
 
     now = datetime.now(UTC)
     states = {
@@ -145,7 +148,12 @@ def test_stormy_outlook_keeps_weather_entity_sunny_until_rain_persists():
     entity = WSStationWeather(coord, MagicMock(entry_id="test"), "ws")
     readings = dict(tc=22.0, rh=55.0, wind_ms=3.5, gust_ms=6.0, dew_c=12.0, lux=40000.0, uv=4.0)
 
-    with patch("custom_components.ws_core.coordinator.time.monotonic") as monotonic:
+    with (
+        patch("custom_components.ws_core.coordinator.time.monotonic") as monotonic,
+        patch(
+            "custom_components.ws_core.coordinator.dt_util.utcnow", return_value=datetime(2026, 12, 12, 10, tzinfo=UTC)
+        ),
+    ):
         monotonic.return_value = 0
         coord._compute_condition(coord.data, **readings, rain_rate=0.0)
         assert coord.data[KEY_CURRENT_CONDITION] == entity.condition == "sunny"

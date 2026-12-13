@@ -37,8 +37,6 @@ def _condition(**overrides):
         "uv_index": 0.0,
         "zambretti": "fine_weather",
         "pressure_trend": 0.0,
-        "sun_elevation": -30.0,
-        "sun_azimuth": 300.0,
         "is_day": False,
         "current_hour": 22,
     }

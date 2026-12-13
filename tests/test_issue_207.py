@@ -25,8 +25,6 @@ def _bright_humid_day(**overrides):
         "uv_index": 2.0,
         "zambretti": "fine_weather",
         "pressure_trend": 0.0,
-        "sun_elevation": 25.0,
-        "sun_azimuth": 180.0,
         "is_day": True,
         "current_hour": 12,
     }
@@ -81,7 +79,8 @@ def test_condition_uses_accumulation_even_when_filtered_rate_was_positive(counte
     assert max(rates) > 0
     assert rates[-1] == 0
     assert data["_rain_recent_mm"] == pytest.approx(counter_increase)
-    condition = coord._compute_condition(data, 1.5, 88.0, 1.5, 3.0, rates[-1], -0.3, 45000.0, 2.0)
+    with patch.object(cmod.dt_util, "utcnow", return_value=start):
+        condition = coord._compute_condition(data, 1.5, 88.0, 1.5, 3.0, rates[-1], -0.3, 45000.0, 2.0)
     assert condition == expected
 
 
