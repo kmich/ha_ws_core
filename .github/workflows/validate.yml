@@ -64,10 +64,13 @@ jobs:
         with:
           python-version: "3.14.2"
       - run: pip install uv
+      # habluetooth 10 removed util.recover_adapter, which the HA pytest plugin
+      # patches in its autouse fixtures, so every test errors at setup. Cap it
+      # until the plugin supports habluetooth 10.
       - if: matrix.ha-version == '2026.10.4'
         run: echo "homeassistant==${{ matrix.ha-version }}" > /tmp/ha-override.txt
       - if: matrix.ha-version == '2026.10.4'
-        run: uv pip install --system --override /tmp/ha-override.txt -r requirements_dev.txt "pytest-homeassistant-custom-component>=0.13.374"
+        run: uv pip install --system --override /tmp/ha-override.txt -r requirements_dev.txt "pytest-homeassistant-custom-component>=0.13.374" "habluetooth<10"
       # HA 2026.11 provides its own matching pytest package. The old external
       # package imports removed Core internals. Use the official release source
       # while its standalone package is not yet available from PyPI.
@@ -79,7 +82,7 @@ jobs:
           path: .ha-test-fixtures
           sparse-checkout: packages/pytest-homeassistant
       - if: matrix.ha-version == '2026.11.0'
-        run: uv pip install --system "homeassistant==${{ matrix.ha-version }}" ./.ha-test-fixtures/packages/pytest-homeassistant
+        run: uv pip install --system "homeassistant==${{ matrix.ha-version }}" ./.ha-test-fixtures/packages/pytest-homeassistant "habluetooth<10"
       - name: Confirm tested Home Assistant version
         run: python -c "from homeassistant.const import __version__; assert __version__ == '${{ matrix.ha-version }}', __version__"
       # HA 2026.11 aliases httpx2 as httpx at import time. Initialize it before

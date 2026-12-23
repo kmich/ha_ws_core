@@ -5,3 +5,14 @@ updates:
     directory: "/"
     schedule:
       interval: "monthly"
+
+  # Dev/test dependencies (requirements_dev.txt). The integration itself ships
+  # with no third-party requirements.
+  - package-ecosystem: "pip"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+    groups:
+      dev-dependencies:
+        patterns:
+          - "*"
