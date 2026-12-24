@@ -2,6 +2,12 @@
 
 All notable changes to Weather Station Core are documented here.
 
+## [3.1.2] - 2026-12-24
+
+### Fixed
+
+- **Snow sensors with an unheated rain gauge ([#232](https://github.com/kmich/ha_ws_core/issues/232)).** Snow collects in an unheated gauge, which reads zero until it melts, so the snow sensors showed nothing. While the gauge is dry, they now use Open-Meteo's 15-minute snowfall for your coordinates, unless the station's wet-bulb temperature is too warm for snow. Snow Today is the larger of the gauge and Open-Meteo totals, never their sum. A `source` attribute on the Precipitation Phase and Snow Today sensors shows which one was used. This needs the sensor sanity check (on by default) or adaptive calibration; with both off, only the gauge is used. The snow depth is a model estimate, and the rain sensors are unchanged.
+
 ## [3.1.1] - 2026-12-12
 
 ### Fixed
