@@ -1,8 +1,8 @@
 pytest>=8.0
-pytest-homeassistant-custom-component>=0.13
+pytest-homeassistant-custom-component>=0.13.205
 pytest-socket>=0.7.0
 pytest-asyncio
-ruff>=0.4
+ruff>=0.17.8
 homeassistant
 voluptuous
 aiohttp
