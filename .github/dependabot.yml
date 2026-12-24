@@ -16,3 +16,9 @@ updates:
       dev-dependencies:
         patterns:
           - "*"
+    # pytest-homeassistant-custom-component pins exact versions of these, so a
+    # higher floor here makes the requirements unsatisfiable.
+    ignore:
+      - dependency-name: "pytest"
+      - dependency-name: "pytest-asyncio"
+      - dependency-name: "pytest-socket"

@@ -88,6 +88,10 @@ def _coord():
     # v2.7 snow accumulation (opt-in)
     c._snow_today_cm = 0.0
     c._snow_today_date = ""
+    c._snow_gauge_today_cm = 0.0
+    c._snow_model_today_cm = 0.0
+    c._snow_model_last_ts = 0.0
+    c._snow_model_buckets = []
     c._snow_this_month_cm = 0.0
     c._snow_this_month_key = ""
     c._snow_this_year_cm = 0.0

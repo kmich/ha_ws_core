@@ -9,7 +9,7 @@ import os
 import sys
 from collections import deque
 from datetime import UTC, date, datetime, timedelta, timezone
-from unittest.mock import MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from astral import Observer
@@ -306,6 +306,10 @@ def _make_coordinator(
     coord._snow_last_calc_ts = None
     coord._snow_today_cm = 0.0
     coord._snow_today_date = ""
+    coord._snow_gauge_today_cm = 0.0
+    coord._snow_model_today_cm = 0.0
+    coord._snow_model_last_ts = 0.0
+    coord._snow_model_buckets = []
     coord._snow_this_month_cm = 0.0
     coord._snow_this_month_key = ""
     coord._snow_this_year_cm = 0.0
@@ -1420,6 +1424,156 @@ class TestComputeSnow:
         assert data[KEY_SNOW_TODAY_CM] == 0.0
         assert data[KEY_SNOW_RECORD_DAY_CM] == 25.0  # all-time record untouched
         assert data["_snow_record_day_date"] == "2001-02-03"
+
+
+class TestSnowWithDryGauge:
+    """Issue #232: an unheated gauge reads zero in snow, so Open-Meteo snowfall fills in."""
+
+    def _coord(self):
+        coord = _make_coordinator()
+        coord.snow_enabled = True
+        coord._solar_energy_previous_date = ""  # read by the history dump
+        return coord
+
+    def _noon(self):
+        return dt_util.now().replace(hour=12, minute=0, second=0, microsecond=0)
+
+    def _data(self, temp_c=-5.0, humidity=90.0, rain_rate=0.0):
+        return TestComputeSnow()._data(temp_c, humidity, rain_rate)
+
+    def _buckets(self, start, *values):
+        return [(start.timestamp() + 900 * i, cm) for i, cm in enumerate(values)]
+
+    def test_dry_gauge_uses_model_snowfall(self):
+        from custom_components.ws_core.const import (
+            KEY_RAIN_RATE_FILT,
+            KEY_SNOW_FALLING,
+            KEY_SNOW_PHASE,
+            KEY_SNOW_RATE_CM_H,
+            KEY_SNOW_THIS_MONTH_CM,
+            KEY_SNOW_THIS_YEAR_CM,
+            KEY_SNOW_TODAY_CM,
+        )
+
+        coord = self._coord()
+        noon = self._noon()
+        coord._snow_model_buckets = self._buckets(noon - timedelta(minutes=30), 0.5, 0.3, 0.4, 9.0)
+        data = self._data()
+        coord._compute_snow(data, noon + timedelta(minutes=5))
+        assert data[KEY_SNOW_PHASE] == "snow"
+        assert data[KEY_SNOW_FALLING] is True
+        assert data[KEY_SNOW_RATE_CM_H] == pytest.approx(1.6)
+        # The 9 cm bucket has not started yet.
+        assert data[KEY_SNOW_TODAY_CM] == data[KEY_SNOW_THIS_MONTH_CM] == data[KEY_SNOW_THIS_YEAR_CM] == 1.2
+        assert data["_snow_source"] == data["_snow_today_source"] == "open_meteo"
+        assert data[KEY_RAIN_RATE_FILT] == 0.0  # the rain sensors stay untouched
+
+    def test_repeated_ticks_and_refetch_do_not_add_the_same_snow_twice(self):
+        coord = self._coord()
+        noon = self._noon()
+        for minute in range(0, 15):
+            coord._snow_model_buckets = self._buckets(noon - timedelta(minutes=30), 0.5, 0.3, 0.4)
+            coord._compute_snow(self._data(), noon + timedelta(minutes=minute))
+        assert coord._snow_today_cm == pytest.approx(1.2)
+        assert coord._snow_this_month_cm == pytest.approx(1.2)
+
+    def test_restart_does_not_add_the_same_snow_twice(self):
+        coord = self._coord()
+        noon = self._noon()
+        buckets = self._buckets(noon - timedelta(minutes=30), 0.5, 0.3, 0.4)
+        coord._snow_model_buckets = buckets
+        coord._compute_snow(self._data(), noon)
+        restarted = self._coord()
+        restarted._restore_history_state(coord._dump_history_state())
+        restarted._snow_model_buckets = buckets
+        restarted._compute_snow(self._data(), noon + timedelta(minutes=1))
+        assert restarted._snow_today_cm == pytest.approx(1.2)
+        assert restarted._snow_this_year_cm == pytest.approx(1.2)
+
+    def test_store_from_older_version_keeps_gauge_snow(self):
+        coord = self._coord()
+        noon = self._noon()
+        coord._compute_snow(self._data(rain_rate=2.0), noon)
+        coord._compute_snow(self._data(rain_rate=2.0), noon + timedelta(minutes=30))
+        before = coord._snow_today_cm
+        blob = coord._dump_history_state()
+        for key in ("snow_gauge_today_cm", "snow_model_today_cm", "snow_model_last_ts"):
+            del blob[key]
+        restored = self._coord()
+        restored._restore_history_state(blob)
+        assert restored._snow_gauge_today_cm == before > 0
+        restored._snow_model_buckets = self._buckets(noon, 0.1)
+        restored._compute_snow(self._data(), noon + timedelta(minutes=31))
+        assert restored._snow_today_cm == before
+
+    def test_gauge_and_model_totals_are_not_summed(self):
+        coord = self._coord()
+        noon = self._noon()
+        coord._snow_model_buckets = self._buckets(noon - timedelta(minutes=15), 5.0)
+        coord._compute_snow(self._data(), noon)
+        # The gauge now catches some of the same snow.
+        data = self._data(rain_rate=2.0)
+        coord._compute_snow(data, noon + timedelta(minutes=10))
+        assert coord._snow_gauge_today_cm > 0
+        assert coord._snow_today_cm == pytest.approx(5.0)
+        assert coord._snow_this_month_cm == pytest.approx(5.0)
+        assert data["_snow_source"] == "rain_gauge"
+        assert data["_snow_today_source"] == "open_meteo"
+
+    def test_warm_station_ignores_model_snow(self):
+        from custom_components.ws_core.const import KEY_SNOW_FALLING, KEY_SNOW_PHASE, KEY_SNOW_TODAY_CM
+
+        coord = self._coord()
+        noon = self._noon()
+        coord._snow_model_buckets = self._buckets(noon - timedelta(minutes=15), 1.0, 1.0)
+        data = self._data(temp_c=8.0)
+        coord._compute_snow(data, noon)
+        assert data[KEY_SNOW_PHASE] == "none"
+        assert data[KEY_SNOW_FALLING] is False
+        assert data[KEY_SNOW_TODAY_CM] == 0.0
+
+    def test_yesterdays_buckets_do_not_count_today(self):
+        coord = self._coord()
+        midnight = self._noon().replace(hour=0)
+        # 23:45 to 00:00 belongs to yesterday, 00:00 to 00:15 to today.
+        coord._snow_model_buckets = self._buckets(midnight - timedelta(minutes=15), 3.0, 0.5)
+        coord._compute_snow(self._data(), midnight + timedelta(minutes=1))
+        assert coord._snow_today_cm == pytest.approx(0.5)
+
+    def test_buckets_run_out_when_fetching_stops(self):
+        from custom_components.ws_core.const import KEY_SNOW_PHASE, KEY_SNOW_RATE_CM_H
+
+        coord = self._coord()
+        noon = self._noon()
+        coord._snow_model_buckets = self._buckets(noon - timedelta(hours=3), 1.0, 1.0)
+        data = self._data()
+        coord._compute_snow(data, noon)
+        assert data[KEY_SNOW_PHASE] == "none"
+        assert data[KEY_SNOW_RATE_CM_H] == 0.0
+
+    @pytest.mark.parametrize("enabled", [True, False])
+    async def test_fetch_asks_for_snowfall_only_with_the_feature_on(self, enabled):
+        coord = _make_coordinator()
+        coord.snow_enabled = enabled
+        coord.forecast_lat, coord.forecast_lon, coord.elevation_m = 60.0, 25.0, 10.0
+        coord._maybe_update_auto_calibration = AsyncMock()
+        payload = {
+            "elevation": 10.0,
+            "current": {"temperature_2m": -3.0, "relative_humidity_2m": 90.0, "surface_pressure": 1000.0},
+            "minutely_15": {"time": [1800, 900, 2700], "snowfall": [0.2, 0.1, None]},
+        }
+        resp = MagicMock(status=200, json=AsyncMock(return_value=payload))
+        session = MagicMock()
+        session.get.return_value.__aenter__ = AsyncMock(return_value=resp)
+        session.get.return_value.__aexit__ = AsyncMock(return_value=False)
+        with patch("custom_components.ws_core.coordinator.async_get_clientsession", return_value=session):
+            await coord._async_fetch_neighbor_qc()
+        url = session.get.call_args.args[0]
+        assert ("snowfall" in url) is enabled
+        assert ("unixtime" in url) is enabled
+        # Values cover the 15 minutes before their timestamp.
+        assert coord._snow_model_buckets == ([(0.0, 0.1), (900.0, 0.2)] if enabled else [])
+        assert coord._neighbor_qc_cache["temp_c"] == -3.0
 
 
 class TestDiscoverBlitzortung:
