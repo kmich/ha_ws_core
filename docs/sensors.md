@@ -534,20 +534,33 @@ Requires: soil moisture or soil temperature source sensors mapped in Configure �
 
 ## Feature: Snow (`enable_snow`)
 
-Off by default. No station-agnostic snow gauge exists, so this is a heuristic
-estimate from temperature, humidity, and your existing rain rate - not a
-measurement. Precipitation phase is classified from wet-bulb temperature;
-snow accumulation converts the liquid-equivalent rain rate via a
-temperature-dependent snow-to-liquid ratio (colder = fluffier, higher ratio).
-Never touches the existing rain sensors - it's a fully separate, additive
-estimate.
+Off by default. These sensors are estimates, not measurements, and they never
+change the rain sensors. Two sources feed them:
+
+- **Your rain gauge.** Wet-bulb temperature decides between rain, sleet and snow.
+  The liquid rain rate is converted to depth with a temperature-dependent
+  snow-to-liquid ratio (colder snow is fluffier, so the ratio is higher).
+- **Open-Meteo snowfall for your coordinates.** Most home stations, including the
+  Ambient Weather WS-2902, have an unheated gauge. Snow sits in the funnel and the
+  gauge reads zero until it melts. While the gauge is dry, modelled 15-minute
+  snowfall sets the phase and rate. It is ignored when the wet-bulb temperature at
+  your station is 1.5 °C or higher.
+
+Snow Today is the larger of the two daily totals, not their sum, so snow that melts
+into the gauge later the same day is not counted twice. The `source` attribute on
+the phase and Snow Today sensors shows `rain_gauge` or `open_meteo`. A weather model can
+miss a local shower or get the depth wrong, so expect differences from a ruler.
+
+The snowfall comes with the hourly sensor sanity check request, which is on by
+default. If both the sanity check and adaptive calibration are off, only the rain
+gauge is used.
 
 | Entity ID | Unit | State Class | Description |
 |---|---|---|---|
-| `sensor.ws_snow_phase` | — | — | `snow` / `sleet` / `rain` / `none` |
+| `sensor.ws_snow_phase` | — | — | `snow` / `sleet` / `rain` / `none`; `source` attribute |
 | `binary_sensor.ws_snow_falling` | — | — | On when the phase is `snow` |
 | `sensor.ws_snow_rate` | cm/h (or in/h) | measurement | Estimated current snowfall rate |
-| `sensor.ws_snow_today` | cm (or in) | total_increasing | Estimated new snow today, resets at local midnight |
+| `sensor.ws_snow_today` | cm (or in) | total_increasing | Estimated new snow today, resets at local midnight; `source` attribute |
 | `sensor.ws_snow_this_month` | cm (or in) | total_increasing | Resets on the 1st |
 | `sensor.ws_snow_this_year` | cm (or in) | total_increasing | Resets Jan 1st |
 | `sensor.ws_snow_record_day` | cm (or in) | measurement | Snowiest single day ever recorded; `date` attribute shows when. Never resets, survives restarts |

@@ -145,7 +145,7 @@ action:
 
 **The Problem:** Traditional tipping-bucket rain gauges cannot measure snow until it melts, leaving a blank spot in winter automation.
 
-**The Solution:** `ws_core` uses wet-bulb temperature, surface temperature, and precipitation rate to determine precipitation phase (rain, freezing rain, sleet, snow) and derives estimated snow accumulation (`sensor.ws_snow_rate_hourly` and `sensor.ws_snow_accumulation_24h`), so you know when to salt driveways or turn on pipe heating cables.
+**The Solution:** Enable **Snow** under **Configure → Features & Diagnostics**. `ws_core` classifies precipitation as rain, sleet or snow from the wet-bulb temperature. When an unheated gauge reads dry, it uses Open-Meteo snowfall for your coordinates. `binary_sensor.ws_snow_falling`, `sensor.ws_snow_rate` and `sensor.ws_snow_today` can then tell you when to salt the driveway or turn on pipe heating cables. These are estimates; see the [sensor reference](sensors.md#feature-snow-enable_snow) for how they are calculated.
 
 ---
 

@@ -133,7 +133,7 @@ ws_core sends no telemetry or analytics. These are the only features that contac
 | Feature | Destination | Data sent | When |
 |---|---|---|---|
 | **Weather forecast** | Your chosen provider (default Open-Meteo) | Configured coordinates, plus an API key for providers that need one | **On by default.** Turn it off in the integration options, or use an existing Home Assistant weather entity as the provider |
-| **Sensor sanity check** (neighbour QC) | Open-Meteo | Configured coordinates | **On by default**, hourly. Turn it off with *Sensor sanity check* or `switch.ws_enable_neighbor_qc` |
+| **Sensor sanity check** (neighbour QC) | Open-Meteo | Configured coordinates | **On by default**, hourly. Also returns snowfall if the Snow feature is on. Turn it off with *Sensor sanity check* or `switch.ws_enable_neighbor_qc` |
 | **Adaptive sensor calibration** | Open-Meteo (the same hourly request) | Configured coordinates | If enabled; keeps the hourly request running even with the sanity check off |
 | **Precipitation nowcast, air quality, pollen** | Open-Meteo | Configured coordinates | If enabled |
 | **Sea temperature, climate normals** | Open-Meteo Marine and Archive APIs | Configured coordinates | If enabled |
