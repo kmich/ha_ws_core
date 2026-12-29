@@ -16,10 +16,16 @@ def coord(**kwargs):
     return SimpleNamespace(sources={}, nowcast_enabled=True, _nowcast_cache=None, **kwargs)
 
 
-@pytest.mark.parametrize("key", [c.KEY_HEAT_INDEX, c.KEY_THW_INDEX, c.KEY_THSW_INDEX, c.KEY_WIND_CHILL])
+@pytest.mark.parametrize("key", [c.KEY_HEAT_INDEX, c.KEY_WIND_CHILL])
 def test_mild_weather_is_not_a_sensor_failure(key):
     data = {c.KEY_NORM_TEMP_C: 22.0, c.KEY_NORM_HUMIDITY: 70.0, c.KEY_NORM_WIND_SPEED_MS: 2.0}
     assert unknown_status(key, coord(), data)["reason"] == "outside_valid_range"
+
+
+def test_missing_thw_and_thsw_are_not_blamed_on_mild_weather():
+    data = {c.KEY_NORM_TEMP_C: 22.0, c.KEY_NORM_HUMIDITY: 70.0}
+    assert unknown_status(c.KEY_THW_INDEX, coord(), data)["reason"] == "waiting_for_data"
+    assert unknown_status(c.KEY_THSW_INDEX, coord(), data)["reason"] == "missing_solar_radiation"
 
 
 def test_calm_wind_explains_missing_gust_factor():
