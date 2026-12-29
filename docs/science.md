@@ -116,12 +116,34 @@ Humidex = T + 0.5555 · (e − 10)        (T, T_d in °C; e in hPa)
 
 ### Davis THW and THSW Indices
 
+Both indices add increments to a humidity term, in °F, and are defined at every temperature:
+
 ```
-THW  = HeatIndex − 1.072 · V          (V in mph)
-THSW = THW + 0.01 · solar_radiation    (solar in W/m²)
+THW  = H + W
+THSW = H + W + S
 ```
 
-**Reference:** Davis Instruments WeatherLink documentation; Steadman (1979).
+- **H, humidity:** the heat index, never below 57.2 °F (14 °C) or, in colder air, below the air temperature.
+- **W, wind:** below 50 °F, the wind chill depression (wind chill minus air temperature). From 50 to 130 °F, a table by temperature and wind speed, interpolated. Wind cools in mild weather (−5 °F at 70 °F and 20 mph) and warms once the air is hotter than skin (+3 °F at 110 °F and 20 mph). At 130 °F and above it is zero. Table wind speeds are capped at 40 mph.
+- **S, sun:** `0.101·Qg` in wind below 7 mph, otherwise `1.10·Qg / (8 + 0.45·V)`.
+
+`Qg = Q1 + Q2 + Q3 − Q4` is the extra radiation a person absorbs, limited to −20 to +130 W/m²:
+
+```
+Qn = Q · (5e-6·θ³ − 0.0002·θ² + 0.0029·θ + 1)     (Qn = Q when c > 0.6)
+Q1 = 0.56 · F · 0.9 · (1 − c²) · Qn               direct sun
+Q2 = 0.224 · 0.1 · (1 − c²) · Qn                  diffuse sky light
+Q3 = 0.028 · Q                                    reflected from the ground
+Q4 = 150 · [1 − c²·(0.50 − 0.0043·|φ|)]
+     · [1 − 0.62·exp(−0.108·Z) − 0.16·√vp]        heat lost to the sky
+c  = [1.333 · (1 − Q / Q_clear)]^0.294            cloud fraction, 0 to 1
+```
+
+Q is measured solar radiation (W/m²), θ the solar zenith angle and φ the latitude (degrees), Z the elevation (km), vp the vapour pressure (kPa) and V the wind speed (mph). F is the share of the body facing the sun: 0.386 − 0.0032·(90 − θ), 0.110 below 2° zenith and 0.325 above 70°. When the sun is lower than 10°, c is the last daytime value minus 0.25. At night, and under heavy overcast, Q4 can make THSW up to about 1.1 °C lower than THW.
+
+**Differences from a Davis console:** Davis takes H from its own extended table. ws_core uses the two published NWS heat index formulas, blended between 75 and 80 °F so the value does not jump. For air from 57 to 125 °F they are typically within 2 °F of that table (5 °F at most) while it reads up to 125 °F. Beyond that, in extreme humid heat or in very dry air above 125 °F, they read lower. Q_clear uses the FAO-56 clear-sky formula. Davis uses a 10-minute average wind; ws_core uses the wind speed your station reports.
+
+**Reference:** Davis Instruments (2001), *Vantage Pro Technical Reference*, and *Application Note 28: Derived Variables*; Steadman, R.G. (1979), *The Assessment of Sultriness*, Parts I and II; Kasten & Czeplak (1980) for cloud fraction; NWS, *The Heat Index Equation*.
 
 ---
 

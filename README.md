@@ -27,7 +27,7 @@ Derived values are calculated inside Home Assistant. By default ws_core also fet
 ### Breaking changes when upgrading from 2.x
 
 1. **Home Assistant 2024.12 or newer is required.**
-2. **Feels-like sensors** (heat index, THW, THSW, wind chill, humidex) show the air temperature outside their range instead of `unknown`. Automations should check the `formula_applies` attribute.
+2. **Feels-like sensors** (heat index, wind chill, humidex) show the air temperature outside their range instead of `unknown`. THW and THSW are calculated at every temperature. Automations should check the `formula_applies` attribute.
 3. **Lightning:** `sensor.ws_lightning_proximity` reads `clear` without a strike (unknown while the detector is unavailable), and `sensor.ws_lightning_clearance` keeps counting across restarts. **Re-import the Lightning Safety blueprint** so a restart cannot send a false all-clear.
 4. **Actions raise errors:** every ws_core action fails with a clear error for an unknown station, an unknown profile or invalid limits, instead of returning `{}` or an `error` key.
 5. **Unsupported solar sensors are removed.** Removing the last PV meter also removes the three Local PV Forecast entities. The upgrade guide lists which sensors require mapped solar radiation or an illuminance fallback.

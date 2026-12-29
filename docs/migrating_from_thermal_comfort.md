@@ -32,8 +32,8 @@ they are not calculated separately for each room.
 | `sensor.<name>_dew_point` | `sensor.ws_dew_point` | ws_core uses Magnus formula (Alduchov & Eskridge 1996). Typical difference: < 0.2 °C. |
 | `sensor.<name>_frost_point` | `sensor.ws_frost_point` | ws_core uses Buck (1981) ice constants below 0 °C — more physically accurate. |
 | `sensor.<name>_wind_chill` | `sensor.ws_wind_chill` | Same formula: WMO/NWS 2001. Active when T ≤ 10 °C and wind > 1.34 m/s. Outside that range it shows the air temperature, with `formula_applies: false`. |
-| `sensor.<name>_thw_index` | `sensor.ws_thw_index` | Same formula: Davis Instruments THW index. |
-| `sensor.<name>_thsw_index` | `sensor.ws_thsw_index` | Requires a solar radiation sensor mapped in ws_core. |
+| `sensor.<name>_thw_index` | `sensor.ws_thw_index` | Davis Instruments THW index, defined at every temperature. Values can differ from other implementations; see [the formula](science.md#davis-thw-and-thsw-indices). |
+| `sensor.<name>_thsw_index` | `sensor.ws_thsw_index` | Davis Instruments THSW index. Requires a solar radiation sensor mapped in ws_core. |
 | `sensor.<name>_moist_air_enthalpy` | No direct equivalent | The `sensor.ws_vpd` sensor covers related HVAC/greenhouse use cases. |
 | `sensor.<name>_relative_strain_index` | No direct equivalent | Not in ws_core. Keep Thermal Comfort alongside ws_core if needed. |
 | `sensor.<name>_summer_simmer_index` | No direct equivalent | Not in ws_core. Keep Thermal Comfort alongside ws_core if needed. |

@@ -19,7 +19,7 @@ Nowcast and Pattern Forecast readings.
 
 | Entity group | Why it can be unknown | Action |
 |---|---|---|
-| Heat Index, THW, THSW, Wind Chill, Humidex | Since 3.0.0 these show the air temperature (with `formula_applies: false`) when their formula does not apply, so `unknown` means a missing temperature, humidity or wind input. THSW is only created with a solar radiation sensor | Check the source sensors |
+| Heat Index, THW, THSW, Wind Chill, Humidex | Heat index, wind chill and humidex show the air temperature (with `formula_applies: false`) when their formula does not apply, and THW and THSW apply at every temperature, so `unknown` means a missing temperature, humidity or wind input. THSW is only created with a solar radiation sensor | Check the source sensors |
 | Wind Gust Factor | The wind is calm (below 0.5 m/s), so gust divided by mean wind is not defined (`status_text`: "Calm") | Expected in calm weather |
 | Solar Energy, Peak Sun Hours, Net Radiation | No valid solar radiation input | Map a W/m² sensor, or enable the optional illuminance fallback with a mapped lux source for an estimate |
 | Clearness Index, Cloud Cover | Requires measured solar radiation and sun elevation of at least 5° | Map radiation; wait for daylight. These do not use the lux fallback |

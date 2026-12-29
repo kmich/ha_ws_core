@@ -33,11 +33,52 @@ def test_coordinator_marks_out_of_range_feels_like_formulas():
     coord._compute_derived_temperature(data, datetime.now(UTC), 18.9, 60.0, 1.0)
     assert data[c.KEY_HEAT_INDEX] is None
     assert data[c.KEY_WIND_CHILL] is None
-    assert data[c.KEY_THW_INDEX] is None
     # Data keys stay None (MQTT/exports); the marker lists them
-    assert {c.KEY_HEAT_INDEX, c.KEY_WIND_CHILL, c.KEY_THW_INDEX} <= set(data[c.KEY_FEELS_LIKE_AIR_TEMP])
-    # No solar sensor: THSW was not computed at all, so it is not marked
-    assert c.KEY_THSW_INDEX not in data[c.KEY_FEELS_LIKE_AIR_TEMP]
+    assert {c.KEY_HEAT_INDEX, c.KEY_WIND_CHILL} <= set(data[c.KEY_FEELS_LIKE_AIR_TEMP])
+    # THW is defined at every temperature, so it has its own value
+    assert data[c.KEY_THW_INDEX] is not None
+    assert c.KEY_THW_INDEX not in data[c.KEY_FEELS_LIKE_AIR_TEMP]
+    # No solar sensor: THSW was not computed at all
+    assert c.KEY_THSW_INDEX not in data
+
+
+def test_thsw_uses_sun_position_and_keeps_cloudiness_for_low_sun(monkeypatch):
+    coord = _make_coordinator()
+    coord.forecast_lat, coord.forecast_lon = 37.9, 23.7
+    radiation = {"value": 300.0}
+    monkeypatch.setattr(coord, "_get_solar_radiation", lambda: radiation["value"])
+
+    def thsw_minus_thw(when):
+        data: dict = {}
+        coord._compute_derived_temperature(data, when, 25.0, 50.0, 1.0)
+        assert c.KEY_THSW_INDEX not in data[c.KEY_FEELS_LIKE_AIR_TEMP]
+        return data[c.KEY_THSW_INDEX] - data[c.KEY_THW_INDEX]
+
+    noon, night = datetime(2026, 6, 21, 10, 30, tzinfo=UTC), datetime(2026, 6, 21, 22, 30, tzinfo=UTC)
+    overcast = thsw_minus_thw(noon)
+    carried = coord._thsw_low_sun_cloud
+    assert 0.6 < carried <= 0.75  # mostly overcast, less Davis's 0.25
+    radiation["value"] = 0.0
+    assert thsw_minus_thw(night) < 0
+    assert coord._thsw_low_sun_cloud == carried
+    radiation["value"] = 950.0
+    assert thsw_minus_thw(noon) > 3.0 > overcast
+
+
+def test_thsw_falls_back_to_home_assistant_location(monkeypatch):
+    coord = _make_coordinator()
+    assert coord.forecast_lat is None
+    monkeypatch.setattr(coord, "_get_solar_radiation", lambda: 900.0)
+    data: dict = {}
+    coord._compute_derived_temperature(data, datetime(2026, 6, 21, 10, 30, tzinfo=UTC), 25.0, 50.0, 1.0)
+    assert data[c.KEY_THSW_INDEX] > data[c.KEY_THW_INDEX]
+
+
+def test_thw_and_thsw_always_report_that_the_formula_applies():
+    for key in (c.KEY_THW_INDEX, c.KEY_THSW_INDEX):
+        sensor = _sensor(key, {c.KEY_NORM_TEMP_C: 10.0, key: 8.2, c.KEY_FEELS_LIKE_AIR_TEMP: []})
+        assert sensor.native_value == 8.2
+        assert sensor.extra_state_attributes == {"formula_applies": True}
 
 
 def test_coordinator_does_not_mark_formulas_in_range():
@@ -171,7 +212,8 @@ def test_live_station_replay_is_ok_with_nine_waiting():
         c.KEY_NORM_TEMP_C: 18.9,
         c.KEY_NORM_HUMIDITY: 60.0,
         c.KEY_NORM_WIND_SPEED_MS: 1.0,
-        c.KEY_FEELS_LIKE_AIR_TEMP: [c.KEY_HEAT_INDEX, c.KEY_WIND_CHILL, c.KEY_THW_INDEX],
+        c.KEY_THW_INDEX: 18.3,
+        c.KEY_FEELS_LIKE_AIR_TEMP: [c.KEY_HEAT_INDEX, c.KEY_WIND_CHILL],
         c.KEY_NOWCAST_INTENSITY: 0.0,
         c.KEY_SOURCE_PROBLEMS: [],
     }

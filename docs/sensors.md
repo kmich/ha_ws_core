@@ -194,19 +194,20 @@ with the illuminance fallback and a lux sensor, as estimates. Entries for these
 sensors left by earlier versions on stations without such a sensor are removed
 automatically, and `sensor.ws_data_status` lists them under `not_on_this_station`.
 
-**Feels-like sensors outside their range.** Heat index, THW, THSW, wind chill and
-humidex only apply in certain weather. Outside it they show the air temperature,
+**Feels-like sensors outside their range.** Heat index, wind chill and humidex
+only apply in certain weather. Outside it they show the air temperature,
 as Davis and NWS stations do, with `formula_applies: false` and an `explanation`
 attribute; inside it, `formula_applies` is `true`. Before 3.0.0 they showed
 `unknown`. MQTT and exports still send no value when the formula does not apply.
+THW and THSW are defined at every temperature, so `formula_applies` is always `true`.
 
 | Entity ID | Unit | Formula / reference | Notes |
 |---|---|---|---|
 | `sensor.ws_heat_index` | °C | Rothfusz (1990) | Applies when T ≥ 27 °C and RH ≥ 40%; air temperature otherwise |
 | `sensor.ws_wind_chill` | °C | WMO/NWS (2001) | Applies when T ≤ 10 °C and wind > 1.34 m/s; air temperature otherwise |
 | `sensor.ws_humidex` | °C | Masterton & Richardson (1979) | Applies when it exceeds the air temperature; air temperature otherwise |
-| `sensor.ws_thw_index` | °C | Davis Instruments | THW — heat index with wind cooling |
-| `sensor.ws_thsw_index` | °C | Davis Instruments | THSW — THW plus solar heating; needs solar radiation |
+| `sensor.ws_thw_index` | °C | Davis Instruments | Apparent temperature in the shade: heat index plus wind, which cools in mild weather and warms in air hotter than skin |
+| `sensor.ws_thsw_index` | °C | Davis Instruments | Apparent temperature in the sun: THW plus a sun term from radiation, sun angle and cloudiness; needs solar radiation |
 | `sensor.ws_vpd` | kPa | FAO-56 (Allen 1998) | Vapour Pressure Deficit |
 | `sensor.ws_absolute_humidity` | g/m³ | Ideal gas law | Mass of water vapour per m³ |
 | `sensor.ws_delta_t` | °C | APVMA | Dry-bulb minus wet-bulb; `spray_suitability` attribute |

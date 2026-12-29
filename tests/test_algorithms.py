@@ -45,6 +45,7 @@ from custom_components.ws_core.algorithms import (
     classify_precip_phase,
     clearness_to_cloud_cover,
     compute_fwi,
+    davis_cloud_fraction,
     direction_to_quadrant,
     estimate_snowfall_cm,
     et0_hargreaves,
@@ -363,24 +364,134 @@ class TestDeltaT:
         assert calculate_delta_t(30.0, 22.0) == 8.0
 
 
-class TestTHW:
-    def test_wind_cools(self):
-        hi = calculate_heat_index(32.0, 70.0)
-        thw = calculate_thw_index(32.0, 70.0, 3.0)
-        assert thw is not None and thw < hi
+def _f_to_c(value):
+    return (value - 32.0) * 5.0 / 9.0
 
-    def test_below_threshold_returns_none(self):
-        assert calculate_thw_index(20.0, 70.0, 3.0) is None
+
+def _c_to_f(value):
+    return value * 9.0 / 5.0 + 32.0
+
+
+def _mph(value):
+    return value / 2.23694
+
+
+class TestTHW:
+    @pytest.mark.parametrize(
+        ("temp_f", "wind_mph", "increment_f"),
+        [
+            (50, 10, -4),
+            (70, 20, -5),
+            (80, 40, -6),
+            (82.5, 25, -4),  # between the 80 and 85 °F rows
+            (90, 17.5, -1.5),  # between the 15 and 20 mph columns
+            (95, 20, 0),
+            (100, 20, 1),
+            (110, 40, 6),
+            (110, 70, 6),  # capped at 40 mph
+            (130, 30, 0),
+            (140, 30, 0),
+        ],
+    )
+    def test_wind_increment_follows_davis_table(self, temp_f, wind_mph, increment_f):
+        calm = calculate_thw_index(_f_to_c(temp_f), 30.0, 0.0)
+        windy = calculate_thw_index(_f_to_c(temp_f), 30.0, _mph(wind_mph))
+        assert (windy - calm) * 9 / 5 == pytest.approx(increment_f, abs=0.2)
+
+    def test_calm_hot_air_matches_heat_index(self):
+        assert calculate_thw_index(32.0, 70.0, 0.0) == calculate_heat_index(32.0, 70.0)
+
+    def test_strong_wind_in_hot_air_is_not_cooling(self):
+        # Issue 235: the old linear wind term gave about 78.6 °F here
+        thw_f = _c_to_f(calculate_thw_index(_f_to_c(100.0), 50.0, _mph(37)))
+        assert 118.0 < thw_f < 123.0
+
+    # Humidity term against sample values of Davis's console table (whole °F)
+    @pytest.mark.parametrize(
+        ("temp_f", "rh", "expected_f"),
+        [
+            (60, 50, 57),
+            (69, 50, 67),
+            (75, 50, 75),
+            (80, 50, 80),
+            (87, 50, 90),
+            (90, 70, 105),
+            (100, 50, 119),
+            (110, 20, 112),
+        ],
+    )
+    def test_calm_value_is_close_to_davis(self, temp_f, rh, expected_f):
+        assert _c_to_f(calculate_thw_index(_f_to_c(temp_f), rh, 0.0)) == pytest.approx(expected_f, abs=2.1)
+
+    @pytest.mark.parametrize("rh", [0.0, 50.0, 100.0])
+    def test_no_step_where_heat_index_formulas_meet(self, rh):
+        # A plain switch between the two NWS formulas jumps by about 3 °C in saturated air
+        values = [calculate_thw_index(20.0 + step / 10.0, rh, 0.0) for step in range(101)]
+        assert max(abs(b - a) for a, b in zip(values, values[1:], strict=False)) <= 0.5
+
+    def test_cold_air_uses_wind_chill_depression(self):
+        assert calculate_thw_index(-10.0, 80.0, 8.0) == pytest.approx(calculate_wind_chill(-10.0, 8.0), abs=0.1)
+        assert calculate_thw_index(-10.0, 80.0, 0.0) == -10.0
+        # The wind chill formula exceeds the air temperature in very light wind
+        assert calculate_thw_index(5.0, 80.0, 0.3) == 5.0
+
+    @pytest.mark.parametrize("wind_mph", [0, 5, 10, 20, 30, 40])
+    def test_no_step_between_wind_chill_and_table(self, wind_mph):
+        below = calculate_thw_index(_f_to_c(49.99), 60.0, _mph(wind_mph))
+        above = calculate_thw_index(_f_to_c(50.01), 60.0, _mph(wind_mph))
+        assert above == pytest.approx(below, abs=0.35)
+
+
+class TestDavisCloudFraction:
+    def test_clear_and_overcast(self):
+        assert davis_cloud_fraction(2000.0, 60.0) == 0.0
+        assert davis_cloud_fraction(50.0, 60.0) == 1.0
+
+    def test_kasten_czeplak_inversion(self):
+        cloud = davis_cloud_fraction(0.5 * 0.75 * 1367.0, 90.0)
+        assert 1.0 - 0.75 * cloud**3.4 == pytest.approx(0.5, abs=0.002)
+
+    def test_low_sun_is_undefined(self):
+        assert davis_cloud_fraction(100.0, 9.9) is None
 
 
 class TestTHSW:
-    def test_solar_warms(self):
-        thw = calculate_thw_index(32.0, 70.0, 3.0)
-        thsw = calculate_thsw_index(32.0, 70.0, 3.0, 800.0)
-        assert thsw is not None and thsw > thw
+    def test_clear_noon_sun_term(self):
+        # 900 W/m², sun 60° up, clear sky: 91.6 + 21.0 + 25.2 - 27.9 = 109.9 W/m² absorbed,
+        # which is +11.1 °F in light wind and +7.1 °F at 20 mph
+        for wind_mph, sun_f in ((5, 11.1), (20, 7.1)):
+            wind = _mph(wind_mph)
+            thw = calculate_thw_index(25.0, 47.3, wind)
+            thsw = calculate_thsw_index(25.0, 47.3, wind, 900.0, 60.0)
+            assert (thsw - thw) * 9 / 5 == pytest.approx(sun_f, abs=0.2)
 
-    def test_below_threshold_returns_none(self):
-        assert calculate_thsw_index(20.0, 70.0, 3.0, 800.0) is None
+    def test_clear_night_is_slightly_below_thw(self):
+        thw = calculate_thw_index(15.0, 40.0, 1.0)
+        thsw = calculate_thsw_index(15.0, 40.0, 1.0, 0.0, -30.0)
+        # Heat loss is limited to 20 W/m², about 2 °F
+        assert thw - thsw == pytest.approx(1.1, abs=0.11)
+
+    def test_absorbed_radiation_is_limited(self):
+        thw = calculate_thw_index(30.0, 40.0, 0.0)
+        thsw = calculate_thsw_index(30.0, 40.0, 0.0, 1400.0, 30.0)
+        assert (thsw - thw) * 9 / 5 == pytest.approx(0.101 * 130.0, abs=0.2)
+
+    def test_cloud_reduces_sun_term(self):
+        clear = calculate_thsw_index(25.0, 50.0, 1.0, 500.0, 50.0, 0.0, 45.0)
+        cloudy = calculate_thsw_index(25.0, 50.0, 1.0, 500.0, 50.0, 0.9, 45.0)
+        assert cloudy < clear
+
+    def test_hemispheres_are_symmetric(self):
+        north = calculate_thsw_index(25.0, 50.0, 1.0, 0.0, -10.0, 0.9, 60.0)
+        assert calculate_thsw_index(25.0, 50.0, 1.0, 0.0, -10.0, 0.9, -60.0) == north
+
+    @pytest.mark.parametrize("temp", [-30.0, 0.0, 15.0, 45.0, 60.0])
+    @pytest.mark.parametrize("rh", [0.0, 100.0])
+    def test_defined_at_every_temperature(self, temp, rh):
+        for wind in (0.0, 5.0, 30.0):
+            assert math.isfinite(calculate_thw_index(temp, rh, wind))
+            for elevation in (-90.0, 0.0, 45.0, 90.0):
+                assert math.isfinite(calculate_thsw_index(temp, rh, wind, 0.0, elevation))
 
 
 class TestClearnessIndex:
