@@ -2,6 +2,12 @@
 
 All notable changes to Weather Station Core are documented here.
 
+## [3.1.3] - 2026-12-29
+
+### Fixed
+
+- **THW and THSW in hot, windy weather ([#235](https://github.com/kmich/ha_ws_core/issues/235)).** The old formula cooled the air by about 1 °F per mph of wind however hot it was, so 100 °F at 50% humidity in strong wind could read below 80 °F. Both sensors now follow Davis's method: wind cools in mild weather and warms once the air is hotter than skin, and THSW accounts for sun angle, cloudiness, latitude and elevation. [Formulas and differences from a Davis console](https://kmich.github.io/ha_ws_core/science/#davis-thw-and-thsw-indices). **Upgrade note:** THW and THSW are now calculated at every temperature instead of only from 27 °C and 40% humidity. Expect a step in recorded history, and values over MQTT and exports all year. `formula_applies` is always `true` for these two. THSW can read slightly below THW at night and under heavy overcast.
+
 ## [3.1.2] - 2026-12-24
 
 ### Fixed
